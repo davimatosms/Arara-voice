@@ -750,7 +750,7 @@ class DefaultDictationEngineTest {
 
     /** Fala, para e espera o ditado terminar (PASTED) com a prova de foco e a chave dadas. */
     private List<String> missedFor(FocusProbe.Result result, boolean warn) throws Exception {
-        List<String> missed = new ArrayList<>();
+        java.util.concurrent.BlockingQueue<String> missed = new java.util.concurrent.LinkedBlockingQueue<>();
         List<String> pasted = new ArrayList<>();
         DefaultDictationEngine e = engine(new FakeTranscriber("oi"), pasted::add);
         e.addListener(new DictationListener() {
@@ -769,7 +769,9 @@ class DefaultDictationEngineTest {
         assertEquals(DictationState.TRANSCRIBING, next());
         assertEquals(DictationState.PASTED, next());
         assertEquals(List.of("oi"), pasted, "cola sempre, com ou sem aviso");
-        return missed;
+        // o aviso sai logo depois do PASTED, na mesma thread do motor: espera um pouco antes de conferir
+        String first = missed.poll(warn && result == FocusProbe.Result.NO ? 5000 : 300, TimeUnit.MILLISECONDS);
+        return first == null ? List.of() : List.of(first);
     }
 
     @Test
