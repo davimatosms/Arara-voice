@@ -81,6 +81,9 @@ final class SettingsPage extends MainView.Page {
                         Ui.toggle(s.startWithWindows(), Ui.STARTUP, on -> update(x -> x.withStartWithWindows(on)))),
                 row("Mostrar a arara ao ditar", "Pop-up pequeno que não rouba o foco da janela.",
                         Ui.toggle(s.showPopup(), "Mostrar a arara ao ditar", on -> update(x -> x.withShowPopup(on)))),
+                row("Avisar quando não der para colar",
+                        "Se nenhum campo de texto estiver selecionado, mostra o ditado para você copiar.",
+                        Ui.toggle(s.warnNoPaste(), "Avisar quando não der para colar", on -> update(x -> x.withWarnNoPaste(on)))),
                 row("Estilo do pop-up", "Só a arara: sem fundo, no canto da tela, voando enquanto transcreve.",
                         Ui.segmented(new String[] {"Completo", "Só a arara"}, s.popupStyle().ordinal(), "Estilo do pop-up",
                                 i -> update(x -> x.withPopupStyle(Settings.PopupStyle.values()[i]))))));
@@ -120,8 +123,8 @@ final class SettingsPage extends MainView.Page {
         Settings.Model[] models = Settings.Model.values();
         Settings.Accel[] accels = Settings.Accel.values();
         JComponent micRow = row("Microfone", "16 kHz, mono.", mic);
-        JComponent modelRow = row("Modelo", "Mais preciso usa mais memória e demora um pouco mais.",
-                Ui.segmented(new String[] {"Leve", "Equilibrado", "Preciso"}, s.model().ordinal(), "Modelo",
+        JComponent modelRow = row("Modelo", "Mais preciso usa mais memória e demora mais. O Rápido (Parakeet) cola quase na hora e usa ≈3 GB.",
+                Ui.segmented(new String[] {"Leve", "Equilibrado", "Preciso", "Rápido"}, s.model().ordinal(), "Modelo",
                         i -> update(x -> x.withModel(models[i]))));
         JComponent accelRow = Ui.MAC
                 ? row("Aceleração", "A GPU (Metal) acelera o ditado. Se travar, use só o processador.",

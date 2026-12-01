@@ -16,6 +16,7 @@ import java.util.function.LongSupplier;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Grava, transcreve, aplica o dicionário, salva no histórico e só então cola. Ditado longo é transcrito aos
@@ -37,6 +38,9 @@ final class DefaultDictationEngine implements DictationEngine {
     }
 
     static final int TAP = Vad.RATE / 4; // 250 ms: toque mais curto que isto no modo segurar cancela
+    private static final java.util.logging.Logger LATENCY = java.util.logging.Logger.getLogger("br.arara.latencia");
+    private Supplier<String> latencyModel; // null: sem registro de latência (testes)
+
     private boolean holding; // modo segurar para falar, com o lock do engine
     private static final int EDGE = Vad.RATE; // 1 s
     static final int PAUSE = Vad.RATE * 6 / 10; // 0,6 s de silêncio: fim de frase (entre palavras fica bem abaixo)
@@ -44,6 +48,7 @@ final class DefaultDictationEngine implements DictationEngine {
     // Cada corte fora de pausa custa precisão (medido com trechos de ~4 s: WER 2% -> 16-70%; com 6 s, 4-8%: o Whisper
     // repete o contexto e entra em laço). Então só corta no respiro o necessário para o resto final levar ~TARGET de
     // Whisper: o PRECISO em CPU (0,55 s por s de áudio) corta a cada 8 s; o LEVE e o EQUILIBRADO quase só nas pausas.
+    // O RAPIDO (Parakeet, RTF ~0,03) cai no teto de MAX_SOFT: quase só nas pausas também.
     private static final double TARGET = 3; // segundos de Whisper para o último trecho
     static final int SOFT_PART = Vad.RATE * 8; // trecho mínimo para cortar no respiro
     private static final int MAX_SOFT = Vad.RATE * 16;
@@ -79,6 +84,8 @@ final class DefaultDictationEngine implements DictationEngine {
     // Som de início: o microfone abre ao mesmo tempo, então zera o áudio dele (duração + folga da saída de áudio)
     // em vez de bloquear o motor esperando o som acabar. Som de fim toca depois do mic.stop(): nada a descartar.
     private static final int SOUND_MARGIN_MS = 60;
+    private FocusProbe focusProbe; // null: sem aviso de "não colou" (testes)
+    private SettingsStore warnSettings;
     private SettingsStore soundSettings; // null: sem som (testes)
     private int skip; // amostras de 16 kHz a descartar no começo
     private DictationState state = DictationState.IDLE;
@@ -120,6 +127,7 @@ final class DefaultDictationEngine implements DictationEngine {
         boolean delivering; // já passou da checagem de cancelled e vai colar; muda com o lock do engine
         final AtomicLong pending = new AtomicLong(); // amostras na fila ou no Whisper
         volatile double whisperSec, audioSec; // soma dos trechos já transcritos: RTF médio do ditado
+        volatile long stoppedAt; // System.nanoTime() de quando a pessoa parou (finish), para medir até colar
         volatile boolean slow; // fila passou de SLOW_BACKLOG ou RTF médio passou de SLOW_RTF
         int confirmed; // fim (amostra) do último trecho já transcrito; muda com o lock do engine
         volatile String confirmedText = "";
@@ -211,8 +219,31 @@ final class DefaultDictationEngine implements DictationEngine {
         return state == DictationState.LISTENING || state == DictationState.SILENCE;
     }
 
+    /** Liga o registro "fim→colado": o texto do rótulo (o modelo em uso) vem de fora. */
+    void setLatencyLog(Supplier<String> model) {
+        latencyModel = model;
+    }
+
     void setSoundSettings(SettingsStore store) {
         soundSettings = store;
+    }
+
+    /** Liga o aviso "Não colou": a consulta roda antes de colar, se a chave estiver ligada. Sem isto (testes), nada muda. */
+    void setPasteWarning(FocusProbe probe, SettingsStore store) {
+        focusProbe = probe;
+        warnSettings = store;
+    }
+
+    /** Só NO avisa (e só com a chave ligada); YES, UNKNOWN ou qualquer falha da consulta colam como sempre. */
+    private boolean pasteWillMiss() {
+        FocusProbe probe = focusProbe;
+        SettingsStore store = warnSettings;
+        try {
+            return probe != null && store != null && store.load().warnNoPaste()
+                    && probe.focusedTextInput() == FocusProbe.Result.NO;
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private void sound(boolean start) {
@@ -298,6 +329,7 @@ final class DefaultDictationEngine implements DictationEngine {
             fail("Não detectei fala.");
             return;
         }
+        take.stoppedAt = System.nanoTime();
         trace.accept("corte fim " + size);
         short[] rest = cutPart(size);
         audio = null;
@@ -539,6 +571,7 @@ final class DefaultDictationEngine implements DictationEngine {
         } catch (RuntimeException e) {
             saved = false; // cola mesmo assim, senão o texto se perde
         }
+        boolean missed = pasteWillMiss(); // o ditado cola do mesmo jeito: se o NO estiver errado, nada se perde
         try {
             paster.paste(text);
         } catch (LinuxPaste.CopiedOnly e) {
@@ -549,7 +582,13 @@ final class DefaultDictationEngine implements DictationEngine {
             return;
         }
         if (saved) {
+            if (latencyModel != null && t.stoppedAt != 0) {
+                String line = "fim→colado " + (System.nanoTime() - t.stoppedAt) / 1_000_000 + " ms (modelo " + latencyModel.get() + ")";
+                trace.accept(line);
+                LATENCY.info(line);
+            }
             setState(DictationState.PASTED);
+            if (missed) for (DictationListener l : listeners) l.onPasteMissed(text);
             if (t.slow) for (DictationListener l : listeners) l.onSlowModel();
         } else fail("Não consegui salvar no histórico.");
     }
