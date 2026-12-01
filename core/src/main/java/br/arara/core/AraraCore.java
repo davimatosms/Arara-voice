@@ -210,6 +210,21 @@ public final class AraraCore implements AutoCloseable {
      * O "Segurar para falar" (e o atalho de modificador sozinho) funciona nesta sessão? Fora do
      * Wayland, sempre. No Wayland, só se o Arara puder ler o teclado direto do kernel: veja {@link #KEYBOARD_ACCESS_COMMAND}.
      */
+    /** "Segurar uma tecla" (CapsLock segurado etc.) existe nesta plataforma? Por enquanto, só no Windows. */
+    public static boolean longPressAvailable() {
+        return !MAC && !LINUX;
+    }
+
+    /** O "Segurar uma tecla" está valendo no lugar do atalho normal. */
+    public static boolean longPressOn(Settings s) {
+        return longPressAvailable() && s.longPress();
+    }
+
+    /** "1,5 s" a partir de 1500 ms. */
+    public static String seconds(int ms) {
+        return String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f s", ms / 1000.0);
+    }
+
     public static boolean holdToTalkAvailable() {
         return !wayland() || keyboardAccess;
     }

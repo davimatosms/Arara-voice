@@ -53,7 +53,11 @@ final class JsonSettingsStore implements SettingsStore {
                 enumOr(Settings.PopupStyle.class, m.get("popupStyle"), d.popupStyle()), // ausente = completo
                 m.get("hideDock") instanceof Boolean b ? b : d.hideDock(), // ausente = esconde do Dock ao fechar
                 enumOr(Settings.PasteKeys.class, m.get("pasteKeys"), d.pasteKeys()), // ausente = Ctrl+Shift+V no Linux
-                m.get("warnNoPaste") instanceof Boolean b ? b : d.warnNoPaste()); // ausente = avisa
+                m.get("warnNoPaste") instanceof Boolean b ? b : d.warnNoPaste(), // ausente = avisa
+                // ausentes = atalho normal; se ligar, CapsLock segurado por 1,5 s
+                m.get("longPress") instanceof Boolean b ? b : d.longPress(),
+                m.get("longPressKey") instanceof String s ? s : d.longPressKey(),
+                m.get("longPressMs") instanceof Number n ? Settings.clampLongPress(n.intValue()) : d.longPressMs());
     }
 
     private static <E extends Enum<E>> E enumOr(Class<E> type, Object value, E fallback) {
@@ -87,7 +91,10 @@ final class JsonSettingsStore implements SettingsStore {
                 + "  \"popupStyle\": " + Json.quote(s.popupStyle().name()) + ",\n"
                 + "  \"hideDock\": " + s.hideDock() + ",\n"
                 + "  \"pasteKeys\": " + Json.quote(s.pasteKeys().name()) + ",\n"
-                + "  \"warnNoPaste\": " + s.warnNoPaste() + "\n"
+                + "  \"warnNoPaste\": " + s.warnNoPaste() + ",\n"
+                + "  \"longPress\": " + s.longPress() + ",\n"
+                + "  \"longPressKey\": " + Json.quote(s.longPressKey()) + ",\n"
+                + "  \"longPressMs\": " + s.longPressMs() + "\n"
                 + "}\n");
         cached = s;
     }
