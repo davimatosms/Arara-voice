@@ -93,6 +93,16 @@ public record Hotkey(int keyCode, int mouseButton, int modifiers, int location) 
         return new Hotkey(key, button, mods);
     }
 
+    /** Uma tecla só, sem Ctrl/Shift/Alt/Win junto, sem mouse e sem Esc; null se não servir para "Segurar uma tecla". */
+    public static Hotkey singleKey(String text) {
+        try {
+            Hotkey h = parse(text);
+            return h.mouseButton() == 0 && h.modifiers() == 0 && h.keyCode() != NativeKeyEvent.VC_ESCAPE ? h : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** Ctrl/Alt/Shift/Win sozinho: só vale ao soltar sem outra tecla no meio (ou cancela, no modo segurar). */
     boolean modifierOnly() {
         return location != 0;

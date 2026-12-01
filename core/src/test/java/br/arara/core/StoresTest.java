@@ -109,7 +109,7 @@ class StoresTest {
 
         Settings s = new Settings("Mouse4", Settings.Model.LEVE, Settings.Accel.VULKAN, "Microfone \"USB\"",
                 false, true, false, false, "0.3.0", Settings.Macaw.LEAR, true, true, true, false, Settings.Sound.PIXEL, 80, Settings.SoundLength.LONGA,
-                Settings.PopupStyle.ARARA, false, Settings.PasteKeys.CTRL_V);
+                Settings.PopupStyle.ARARA, false, Settings.PasteKeys.CTRL_V, true, "F13", 2200);
         new JsonSettingsStore(file).save(s);
         assertEquals(s, new JsonSettingsStore(file).load());
 
@@ -132,6 +132,21 @@ class StoresTest {
         assertEquals(Settings.Sound.ARARA, s.sound());
         assertEquals(50, s.soundVolume());
         assertEquals(Settings.SoundLength.NORMAL, s.soundLength());
+    }
+
+    @Test
+    void oldConfigWithoutLongPressKeepsTheHotkeyAndClampsTheTime() throws Exception {
+        Path file = dir.resolve("config.json");
+        Files.writeString(file, "{\"hotkey\":\"Ctrl+Shift+Space\"}");
+        Settings s = new JsonSettingsStore(file).load();
+        assertFalse(s.longPress(), "config.json de antes da opção: segue o atalho normal");
+        assertEquals("CapsLock", s.longPressKey());
+        assertEquals(1500, s.longPressMs());
+
+        Files.writeString(file, "{\"longPress\":true,\"longPressMs\":99999}");
+        assertEquals(Settings.LONG_PRESS_MAX_MS, new JsonSettingsStore(file).load().longPressMs());
+        assertEquals(Settings.LONG_PRESS_MIN_MS, Settings.defaults().withLongPressMs(10).longPressMs());
+        assertTrue(Settings.defaults().withLongPress(true).withHotkey("F9").longPress(), "os outros with mantêm a opção");
     }
 
     @Test

@@ -99,18 +99,21 @@ final class SettingsPage extends MainView.Page {
         JButton record = Ui.button("Gravar", null, Ui.Kind.OUTLINE);
         record.getAccessibleContext().setAccessibleName("Gravar novo atalho");
         record.addActionListener(e -> recordHotkey(record));
-        content.add(section("Atalho", "Aperte para começar e de novo para terminar, ou segure para falar e solte para terminar.",
-                row("Atalho para ditar", Ui.MAC
+        JComponent hotkeyRow = row("Atalho para ditar", Ui.MAC
                         ? "Teclas ou um botão do mouse. Evite Option sem Cmd ou Ctrl (digita símbolos)."
                         : "Teclas ou um botão do mouse. Evite só Ctrl+Alt (vira AltGr no ABNT2).",
-                        Ui.row(8, keys, record)),
-                row("Modo do atalho", !AraraCore.LINUX ? "Segurar não funciona no Wayland."
+                Ui.row(8, keys, record));
+        JComponent modeRow = row("Modo do atalho", !AraraCore.LINUX ? "Segurar não funciona no Wayland."
                         : AraraCore.holdToTalkAvailable() ? "Segurar: ouve enquanto o atalho está apertado e cola ao soltar."
                         : "No Wayland, segurar precisa de acesso ao teclado: veja o card Linux, abaixo.",
-                        Ui.segmented(new String[] {"Apertar para ligar e desligar", "Segurar para falar"},
-                                s.holdToTalk() ? 1 : 0, "Modo do atalho", i -> update(x -> x.withHoldToTalk(i == 1)))),
-                row("Esc cancela", "Para de ouvir e não cola nada.",
-                        Ui.toggle(s.escCancels(), "Esc cancela", on -> update(x -> x.withEscCancels(on))))));
+                Ui.segmented(new String[] {"Apertar para ligar e desligar", "Segurar para falar"},
+                        s.holdToTalk() ? 1 : 0, "Modo do atalho", i -> update(x -> x.withHoldToTalk(i == 1))));
+        List<JComponent> hotkeyRows = new ArrayList<>(List.of(hotkeyRow, modeRow));
+        if (AraraCore.longPressAvailable()) hotkeyRows.addAll(0, longPressRows(s, hotkeyRow, modeRow));
+        hotkeyRows.add(row("Esc cancela", "Para de ouvir e não cola nada.",
+                Ui.toggle(s.escCancels(), "Esc cancela", on -> update(x -> x.withEscCancels(on)))));
+        content.add(section("Atalho", "Aperte para começar e de novo para terminar, ou segure para falar e solte para terminar.",
+                hotkeyRows.toArray(JComponent[]::new)));
 
         JComboBox<String> mic = micChoice(s, m -> update(x -> x.withMicrophone(m)));
         mic.setPreferredSize(new Dimension(280, 40));
@@ -307,6 +310,103 @@ final class SettingsPage extends MainView.Page {
                         Ui.segmented(new String[] {"Curta", "Normal", "Longa"}, s.soundLength().ordinal(), "Duração do som",
                                 i -> update(x -> x.withSoundLength(lengths[i])))),
                 row("Testar", "Toca o início e o fim com estes valores.", listen));
+    }
+
+    /**
+     * "Segurar uma tecla" (só Windows): chave, tecla e tempo. Ligada, troca o atalho normal (as linhas do atalho
+     * somem) e as linhas da tecla e do tempo aparecem.
+     */
+    private List<JComponent> longPressRows(Settings s, JComponent... hotkeyRows) {
+        JPanel longKeys = Ui.row(0);
+        longKeys.add(Ui.keycaps(s.longPressKey()));
+        JButton record = Ui.button("Gravar", null, Ui.Kind.OUTLINE);
+        record.getAccessibleContext().setAccessibleName("Gravar tecla para segurar");
+        record.addActionListener(e -> recordSingleKey(record, key -> {
+            longKeys.removeAll();
+            longKeys.add(Ui.keycaps(key));
+            longKeys.revalidate();
+            update(x -> x.withLongPressKey(key));
+        }));
+        JComponent keyRow = row("Tecla para segurar", "Uma tecla só. Um toque rápido funciona normal.",
+                Ui.row(8, longKeys, record));
+
+        JLabel value = Ui.label(AraraCore.seconds(s.longPressMs()), Theme.semibold(14), Theme.TEXT);
+        JSlider time = new JSlider(Settings.LONG_PRESS_MIN_MS, Settings.LONG_PRESS_MAX_MS, s.longPressMs());
+        time.setMinorTickSpacing(100);
+        time.setSnapToTicks(true);
+        time.setPreferredSize(new Dimension(220, 32));
+        time.setOpaque(false);
+        time.getAccessibleContext().setAccessibleName("Tempo segurando a tecla");
+        // grava ao soltar, como o volume; o número ao lado acompanha o arrasto
+        time.addChangeListener(e -> {
+            value.setText(AraraCore.seconds(time.getValue()));
+            if (!time.getValueIsAdjusting()) update(x -> x.withLongPressMs(time.getValue()));
+        });
+        JComponent timeRow = row("Tempo segurando", "Quanto tempo segurar antes de o Arara começar a ouvir.",
+                Ui.row(12, time, value));
+
+        Consumer<Boolean> show = on -> {
+            keyRow.setVisible(on);
+            timeRow.setVisible(on);
+            for (JComponent r : hotkeyRows) r.setVisible(!on);
+            content.revalidate();
+            content.repaint();
+        };
+        JComponent toggleRow = row("Segurar uma tecla para falar",
+                "Segure, fale e solte para colar. Substitui o atalho.",
+                Ui.toggle(s.longPress(), "Segurar uma tecla para falar", on -> {
+                    update(x -> x.withLongPress(on));
+                    show.accept(on);
+                }));
+        show.accept(s.longPress());
+        return List.of(toggleRow, keyRow, timeRow);
+    }
+
+    /** Grava uma tecla só (sem combinação): modificador sozinho vale ao soltar; Esc sai sem trocar. */
+    static void recordSingleKey(JButton button, Consumer<String> onKey) {
+        String idle = button.getText();
+        if (idle.equals(RECORDING)) return;
+        button.setText(RECORDING);
+        KeyAdapter listener = new KeyAdapter() {
+            private void accept(String key) {
+                if (br.arara.core.Hotkey.singleKey(key) == null) {
+                    JOptionPane.showMessageDialog(button, "Não consegui usar essa tecla. Que tal tentar outra?", "Tecla",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    return;
+                }
+                button.removeKeyListener(this);
+                button.setText(idle);
+                onKey.accept(key);
+            }
+
+            @Override
+            public void keyPressed(KeyEvent e) {
+                e.consume();
+                if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    button.transferFocus();
+                    return;
+                }
+                String key = hotkey(0, e.getKeyCode()); // sem Ctrl/Shift/Alt: tecla só
+                if (key != null) accept(key);
+            }
+
+            @Override
+            public void keyReleased(KeyEvent e) {
+                e.consume();
+                String solo = soloModifier(e.getKeyCode(), e.getKeyLocation());
+                if (solo != null) accept(solo);
+            }
+        };
+        button.addKeyListener(listener);
+        button.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                button.removeKeyListener(listener);
+                button.removeFocusListener(this);
+                button.setText(idle);
+            }
+        });
+        button.requestFocusInWindow();
     }
 
     private void update(UnaryOperator<Settings> change) {

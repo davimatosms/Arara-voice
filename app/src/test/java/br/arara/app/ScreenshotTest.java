@@ -301,6 +301,25 @@ class ScreenshotTest {
         });
     }
 
+    /** "Segurar uma tecla" ligado (só Windows): Configurações com tecla e tempo, e o Início com o texto novo. */
+    @Test
+    void desenhaSegurarTecla() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "precisa de ambiente gráfico (o CI no Windows tem)");
+        org.junit.jupiter.api.Assumptions.assumeTrue(br.arara.core.AraraCore.longPressAvailable(), "só no Windows");
+        DIR.mkdirs();
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            DemoCore core = new DemoCore();
+            core.settings().save(core.settings().load().withLongPress(true).withLongPressMs(1500));
+            MainView v = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+            v.onState(DictationState.PASTED);
+            v.show(0);
+            save(v, 1100, 720, "segurar-tecla-inicio");
+            v.show(3);
+            save(v, 1100, 1860, "segurar-tecla-configuracoes");
+        });
+    }
+
     @Test
     void desenhaLinux() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "precisa de ambiente gráfico (o CI no Windows tem)");

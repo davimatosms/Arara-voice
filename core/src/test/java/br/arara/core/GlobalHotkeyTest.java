@@ -28,10 +28,19 @@ class GlobalHotkeyTest {
     };
     long now;
     Runnable pending; // tarefa de 150 ms agendada e ainda não disparada
+    long pendingMs;
     final GlobalHotkey hk = new GlobalHotkey(engine, store, () -> now, (task, ms) -> {
         pending = task;
+        pendingMs = ms;
         return () -> { if (pending == task) pending = null; };
     });
+    final List<Integer> taps = new ArrayList<>(); // teclas de travar apertadas pelo Arara para devolver o estado
+    /** Como no Windows: "Segurar uma tecla" vale. */
+    final GlobalHotkey win = new GlobalHotkey(engine, store, () -> now, (task, ms) -> {
+        pending = task;
+        pendingMs = ms;
+        return () -> { if (pending == task) pending = null; };
+    }, true, taps::add);
 
     void elapse() { // os 150 ms passaram com a tecla ainda segurada
         Runnable t = pending;
@@ -143,5 +152,92 @@ class GlobalHotkeyTest {
         settings = settings.withHotkey("RCtrl");
         hk.nativeKeyPressed(loc(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_CONTROL, NativeKeyEvent.KEY_LOCATION_LEFT));
         assertEquals(List.of(), calls);
+    }
+
+    static final int CAPS = NativeKeyEvent.VC_CAPS_LOCK;
+
+    void longPress(GlobalHotkey h, boolean down, int code) {
+        if (down) h.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, code, 0));
+        else h.nativeKeyReleased(key(NativeKeyEvent.NATIVE_KEY_RELEASED, code, 0));
+    }
+
+    @Test
+    void capsLockHeldPastTheDelayTalksUntilReleasedAndRestoresCaps() {
+        settings = Settings.defaults().withLongPress(true).withLongPressMs(1500);
+        longPress(win, true, CAPS);
+        assertEquals(1500, pendingMs);
+        assertEquals(List.of(), calls);
+        now += 30;
+        longPress(win, true, CAPS); // repetição automática
+        elapse();
+        assertEquals(List.of("press"), calls);
+        longPress(win, false, CAPS);
+        assertEquals(List.of("press", "release"), calls);
+        assertEquals(List.of(CAPS), taps);
+        // o aperto e a soltura que o próprio Arara mandou não contam como da pessoa
+        longPress(win, true, CAPS);
+        longPress(win, false, CAPS);
+        assertEquals(null, pending);
+        assertEquals(List.of("press", "release"), calls);
+        assertEquals(List.of(CAPS), taps);
+    }
+
+    @Test
+    void capsLockShortTapStaysANormalCapsLock() {
+        settings = Settings.defaults().withLongPress(true);
+        longPress(win, true, CAPS);
+        longPress(win, false, CAPS);
+        elapse();
+        assertEquals(List.of(), calls);
+        assertEquals(List.of(), taps, "toque curto: o Caps muda, como sempre");
+    }
+
+    @Test
+    void anotherKeyBeforeTheDelayGivesUpAndAfterItCancels() {
+        settings = Settings.defaults().withLongPress(true);
+        longPress(win, true, CAPS);
+        longPress(win, true, NativeKeyEvent.VC_A); // digitando com o Caps
+        elapse();
+        longPress(win, false, CAPS);
+        assertEquals(List.of(), calls);
+        assertEquals(List.of(), taps);
+
+        now += 5000;
+        longPress(win, true, CAPS);
+        elapse();
+        longPress(win, true, NativeKeyEvent.VC_A);
+        longPress(win, false, CAPS);
+        assertEquals(List.of("press", "cancel"), calls);
+        assertEquals(List.of(CAPS), taps, "ativou: devolve o Caps mesmo cancelando");
+    }
+
+    @Test
+    void longPressModeIgnoresTheHotkeyAndTheMouseAndSkipsRestoreForNonLockKeys() {
+        settings = Settings.defaults().withLongPress(true).withLongPressKey("F13").withHotkey("Ctrl+Shift+Space");
+        win.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_SPACE, mods));
+        win.nativeKeyReleased(key(NativeKeyEvent.NATIVE_KEY_RELEASED, NativeKeyEvent.VC_SPACE, mods));
+        settings = settings.withHotkey("Mouse4");
+        win.nativeMousePressed(new com.github.kwhat.jnativehook.mouse.NativeMouseEvent(
+                com.github.kwhat.jnativehook.mouse.NativeMouseEvent.NATIVE_MOUSE_PRESSED, 0, 0, 0, 1, 4));
+        assertEquals(List.of(), calls);
+        longPress(win, true, NativeKeyEvent.VC_F13);
+        elapse();
+        longPress(win, false, NativeKeyEvent.VC_F13);
+        assertEquals(List.of("press", "release"), calls);
+        assertEquals(List.of(), taps);
+    }
+
+    @Test
+    void longPressOutsideWindowsOrWithAnInvalidKeyIsOff() {
+        settings = Settings.defaults().withLongPress(true).withHoldToTalk(false);
+        hk.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_SPACE, mods));
+        assertEquals(List.of("toggle"), calls, "fora do Windows: o atalho normal segue valendo");
+        settings = settings.withLongPressKey("Ctrl+K");
+        win.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_K, NativeInputEvent.CTRL_MASK));
+        elapse();
+        assertEquals(List.of("toggle"), calls);
+        assertEquals(null, Hotkey.singleKey("Esc"));
+        assertEquals(null, Hotkey.singleKey("Mouse4"));
+        assertEquals(CAPS, Hotkey.singleKey("CapsLock").keyCode());
     }
 }
