@@ -43,6 +43,9 @@ final class SettingsPage extends MainView.Page {
     private final Runnable onChange;
     private final JPanel content = Ui.column();
     private final JPanel keys = Ui.row(0);
+    private final JPanel cancelKeys = Ui.row(0);
+    /** Dica amarela (nunca bloqueia) quando a tecla de cancelar é igual ao atalho de ditar. */
+    private final JLabel cancelNote = Ui.label(" ", Theme.regular(12), Theme.SUPPORT);
     private final JLabel version = Ui.label("Versão", Theme.regular(13), Theme.TEXT_SOFT);
     final JButton search = Ui.link("Procurar agora", Theme.bold(13), Theme.ACTIVE);
     private final Timer searchBack = new Timer(4000, e -> searchState("Procurar agora", Theme.ACTIVE, false));
@@ -84,6 +87,10 @@ final class SettingsPage extends MainView.Page {
                 row("Avisar quando não der para colar",
                         "Se nenhum campo de texto estiver selecionado, mostra o ditado para você copiar.",
                         Ui.toggle(s.warnNoPaste(), "Avisar quando não der para colar", on -> update(x -> x.withWarnNoPaste(on)))),
+                row("Deixar o texto na área de transferência",
+                        "Depois de colar, o ditado fica copiado para colar de novo com " + (Ui.MAC ? "Cmd+V" : "Ctrl+V")
+                                + ". Desligado, o Arara devolve o que você tinha copiado.",
+                        Ui.toggle(s.keepClipboard(), "Deixar o texto na área de transferência", on -> update(x -> x.withKeepClipboard(on)))),
                 row("Estilo do pop-up", "Só a arara: sem fundo, no canto da tela, voando enquanto transcreve.",
                         Ui.segmented(new String[] {"Completo", "Só a arara"}, s.popupStyle().ordinal(), "Estilo do pop-up",
                                 i -> update(x -> x.withPopupStyle(Settings.PopupStyle.values()[i]))))));
@@ -113,8 +120,22 @@ final class SettingsPage extends MainView.Page {
                         s.holdToTalk() ? 1 : 0, "Modo do atalho", i -> update(x -> x.withHoldToTalk(i == 1))));
         List<JComponent> hotkeyRows = new ArrayList<>(List.of(hotkeyRow, modeRow));
         if (AraraCore.longPressAvailable()) hotkeyRows.addAll(0, longPressRows(s, hotkeyRow, modeRow));
-        hotkeyRows.add(row("Esc cancela", "Para de ouvir e não cola nada.",
-                Ui.toggle(s.escCancels(), "Esc cancela", on -> update(x -> x.withEscCancels(on)))));
+        cancelKeys.add(Ui.keycaps(s.cancelKey()));
+        JButton recordCancel = Ui.button("Gravar", null, Ui.Kind.OUTLINE);
+        recordCancel.getAccessibleContext().setAccessibleName("Gravar tecla de cancelar");
+        recordCancel.addActionListener(e -> recordCancelKey(recordCancel, key -> {
+            cancelKeys.removeAll();
+            cancelKeys.add(Ui.keycaps(key));
+            cancelKeys.revalidate();
+            update(x -> x.withCancelKey(key));
+            refreshCancelNote();
+        }));
+        hotkeyRows.add(row("Cancelar o ditado", "Para de ouvir e não cola nada. O padrão é Esc; se ele atrapalha no terminal ou no editor, troque a tecla.",
+                Ui.row(8, cancelKeys, recordCancel,
+                        Ui.toggle(s.escCancels(), "Cancelar o ditado com uma tecla", on -> update(x -> x.withEscCancels(on))))));
+        cancelNote.setBorder(new EmptyBorder(0, 0, 12, 0));
+        hotkeyRows.add(cancelNote);
+        refreshCancelNote();
         content.add(section("Atalho", "Aperte para começar e de novo para terminar, ou segure para falar e solte para terminar.",
                 hotkeyRows.toArray(JComponent[]::new)));
 
@@ -409,6 +430,74 @@ final class SettingsPage extends MainView.Page {
         button.requestFocusInWindow();
     }
 
+    /** Mostra a dica se a tecla de cancelar é a mesma do atalho de ditar; some (sem mudar a altura) se não. */
+    private void refreshCancelNote() {
+        Settings s = settings.load();
+        cancelNote.setText(cancelClash(s) ? "Dica: essa tecla é a mesma do atalho de ditar. Nesse caso vale o atalho de ditar e nada cancela; escolha outra tecla para cancelar."
+                : " ");
+    }
+
+    /** A tecla de cancelar é igual ao atalho de ditar (ignora maiúsculas). */
+    static boolean cancelClash(Settings s) {
+        br.arara.core.Hotkey cancel = br.arara.core.Hotkey.cancelKey(s.cancelKey());
+        try {
+            return s.escCancels() && cancel != null && cancel.equals(br.arara.core.Hotkey.parse(s.hotkey()));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    /** Dica gentil para a tecla de cancelar (nunca bloqueia): tecla de digitação cancela sempre que você a usa. */
+    static String cancelTip(String key) {
+        if (key.contains("+") || key.equals("Esc") || SOLO_SAFE.matcher(key).matches()) return null;
+        String name = key.equals("Space") ? "Espaço" : key;
+        return "Dica: a tecla " + name + " também vai digitar normalmente em qualquer app, e cada toque nela cancela o ditado em andamento."
+                + " Esc, uma tecla F ou uma combinação como Ctrl+Q atrapalham menos.";
+    }
+
+    /** Grava a tecla de cancelar (Esc vale: é o padrão). Sem modificador sozinho nem mouse. Sair: clicar fora. */
+    static void recordCancelKey(JButton button, Consumer<String> onKey) {
+        String idle = button.getText();
+        if (idle.equals(RECORDING)) return;
+        button.setText(RECORDING);
+        KeyAdapter listener = new KeyAdapter() {
+            @Override
+            public void keyPressed(KeyEvent e) {
+                e.consume();
+                String key = e.getKeyCode() == KeyEvent.VK_ESCAPE ? "Esc" : hotkey(e.getModifiersEx(), e.getKeyCode());
+                if (key == null) return; // só modificador até agora
+                if (br.arara.core.Hotkey.cancelKey(key) == null) {
+                    JOptionPane.showMessageDialog(button, "Não consegui usar essa tecla para cancelar. Que tal tentar outra?", "Tecla",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    return;
+                }
+                String tip = cancelTip(key);
+                if (tip != null && JOptionPane.showOptionDialog(button, tip, "Tecla de cancelar", JOptionPane.DEFAULT_OPTION,
+                        JOptionPane.INFORMATION_MESSAGE, null, new String[] {"Usar mesmo assim", "Escolher outra"}, "Escolher outra") != 0) {
+                    return;
+                }
+                button.removeKeyListener(this);
+                button.setText(idle);
+                onKey.accept(key);
+            }
+
+            @Override
+            public void keyReleased(KeyEvent e) {
+                e.consume();
+            }
+        };
+        button.addKeyListener(listener);
+        button.addFocusListener(new FocusAdapter() {
+            @Override
+            public void focusLost(FocusEvent e) {
+                button.removeKeyListener(listener);
+                button.removeFocusListener(this);
+                button.setText(idle);
+            }
+        });
+        button.requestFocusInWindow();
+    }
+
     private void update(UnaryOperator<Settings> change) {
         settings.save(change.apply(settings.load()));
         onChange.run();
@@ -420,6 +509,7 @@ final class SettingsPage extends MainView.Page {
             keys.add(Ui.keycaps(hotkey));
             keys.revalidate();
             update(x -> x.withHotkey(hotkey));
+            refreshCancelNote();
         });
     }
 

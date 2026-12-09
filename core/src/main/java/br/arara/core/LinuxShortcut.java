@@ -53,7 +53,7 @@ final class LinuxShortcut {
      */
     private final boolean swallowOnly;
     private boolean ready; // os dois atalhos existem na lista do GNOME
-    private boolean escOn; // só a thread do worker mexe
+    private String escBound = ""; // só a thread do worker mexe
 
     LinuxShortcut(Gs gs, Path dataDir, boolean swallowOnly, Executor worker) {
         this.gs = gs;
@@ -200,7 +200,7 @@ final class LinuxShortcut {
         boolean ok = set(TOGGLE, "name", "Arara: ditar")
                 && set(TOGGLE, "command", swallowOnly ? "true" : command("alternar"))
                 && set(TOGGLE, "binding", accel == null ? "" : accel)
-                && set(ESC, "name", "Arara: cancelar o ditado (Esc)")
+                && set(ESC, "name", "Arara: cancelar o ditado")
                 && set(ESC, "command", command("cancelar"))
                 && set(ESC, "binding", "")
                 && (!changed || gs.run("set", SCHEMA, LIST, list(all)) != null);
@@ -212,9 +212,15 @@ final class LinuxShortcut {
 
     /** Prende (ditado em andamento) ou solta o Esc. Não bloqueia: o gsettings roda na thread própria, em ordem. */
     void escape(boolean on) {
+        escape(on, "Escape");
+    }
+
+    /** Prende {@code accel} (ex.: {@code Escape}, {@code <Control>q}) enquanto {@code on}; sem {@code accel}, não prende. */
+    void escape(boolean on, String accel) {
+        String want = on && accel != null ? accel : "";
         worker.execute(() -> {
-            if (!ready || on == escOn) return;
-            if (set(ESC, "binding", on ? "Escape" : "")) escOn = on;
+            if (!ready || want.equals(escBound)) return;
+            if (set(ESC, "binding", want)) escBound = want;
         });
     }
 
@@ -234,13 +240,17 @@ final class LinuxShortcut {
         };
     }
 
-    /** Esc preso só enquanto há o que cancelar (ouvindo ou transcrevendo) e com "Esc cancela" ligado. */
+    /** Esc preso só enquanto há o que cancelar (ouvindo ou transcrevendo) e com "Esc cancela" ligado (a tecla é a escolhida nas configurações). */
     DictationListener listener(SettingsStore settings) {
         return new DictationListener() {
             @Override
             public void onState(DictationState s) {
                 boolean busy = s == DictationState.LISTENING || s == DictationState.SILENCE || s == DictationState.TRANSCRIBING;
-                escape(busy && settings.load().escCancels());
+                Settings cfg = settings.load();
+                String accel = accelerator(cfg.cancelKey());
+                // Igual ao atalho de ditar: o de ditar vale (o GlobalHotkey também ignora a tecla de cancelar).
+                if (accel != null && accel.equals(accelerator(cfg.hotkey()))) accel = null;
+                escape(busy && cfg.escCancels(), accel);
             }
         };
     }

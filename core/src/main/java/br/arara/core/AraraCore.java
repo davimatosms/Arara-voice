@@ -168,7 +168,8 @@ public final class AraraCore implements AutoCloseable {
         Transcriber preview = makePreview.apply(settings);
         DefaultDictationEngine engine = new DefaultDictationEngine(history, dictionary, transcriber,
                 new Microphone(() -> settings.load().microphone()),
-                new ClipboardPaster(() -> settings.load().pasteKeys() == Settings.PasteKeys.CTRL_SHIFT_V), preview);
+                new ClipboardPaster(() -> settings.load().pasteKeys() == Settings.PasteKeys.CTRL_SHIFT_V,
+                        () -> settings.load().keepClipboard()), preview);
         engine.setSoundSettings(settings);
         engine.setLatencyLog(() -> settings.load().model().name());
         engine.setPasteWarning(FocusProbe.withTimeout(FocusProbe.system(), 400), settings);

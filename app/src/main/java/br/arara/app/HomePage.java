@@ -24,7 +24,7 @@ final class HomePage extends MainView.Page {
     private final JLabel spaceHint = Ui.label(SPACE_TEXT,
             Theme.regular(13), Theme.SUPPORT);
     private final JPanel grid = new JPanel(new GridLayout(2, 2, 16, 16));
-    private static final String TOGGLE_TEXT = "Aperte uma vez para começar a ouvir e de novo para colar. Esc cancela.";
+    private static final String TOGGLE_TEXT = "Aperte uma vez para começar a ouvir e de novo para colar.";
     private final JLabel how = Ui.label(TOGGLE_TEXT, Theme.regular(15), Theme.TEXT_SOFT);
 
     HomePage(DictationEngine engine, SettingsStore settings, Runnable openSettings, JLabel modelState) {
@@ -68,6 +68,11 @@ final class HomePage extends MainView.Page {
         return h < 5 ? "Boa noite!" : h < 12 ? "Bom dia!" : h < 18 ? "Boa tarde!" : "Boa noite!";
     }
 
+    /** " Esc cancela." com a tecla escolhida nas configurações; vazio com o cancelar desligado. */
+    private static String cancelHint(Settings s) {
+        return s.escCancels() ? " " + s.cancelKey() + " cancela." : "";
+    }
+
     @Override
     String subtitle() {
         return br.arara.core.AraraCore.longPressOn(settings.load())
@@ -82,11 +87,11 @@ final class HomePage extends MainView.Page {
         if (br.arara.core.AraraCore.longPressOn(s)) { // "Segurar uma tecla": o atalho normal não vale
             keys.add(Ui.keycaps(s.longPressKey()));
             how.setText("Segure " + s.longPressKey() + " por " + br.arara.core.AraraCore.seconds(s.longPressMs())
-                    + ", fale e solte para colar. Esc cancela.");
+                    + ", fale e solte para colar." + cancelHint(s));
             spaceHint.setVisible(false);
         } else {
             keys.add(Ui.keycaps(s.hotkey()));
-            how.setText(TOGGLE_TEXT);
+            how.setText(TOGGLE_TEXT + cancelHint(s));
             String solo = SettingsPage.soloWarning(s.hotkey());
             if (solo != null) spaceHint.setText(solo);
             else spaceHint.setText(SPACE_TEXT);
