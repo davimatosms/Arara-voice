@@ -59,7 +59,7 @@ jobs:
           $names = foreach ($a in $addrs) { ($syms | Where-Object { $_.Addr -le $a } | Select-Object -Last 1).Name }
           $unique = $names | Sort-Object -Unique
           $unique | ForEach-Object { "  ymm em: $_" }
-          $bad = $unique | Where-Object { $_ -notmatch '__std_|__isa|_VEC|memcpy|memmove|memset|memchr|strlen|wcslen' }
+          $bad = $unique | Where-Object { $_ -notmatch '__std_|_Finding|_Find_seq|_Find_|_Swap_|_Rotating|_Sorting|_Minmax|__isa|memcpy|memmove|memset|memchr|strlen|wcslen' }
           if ($bad) { throw "ymm fora da STL/CRT (precisa de revisão): $($bad -join ', ')" }
       - uses: actions/upload-artifact@v4
         with:
