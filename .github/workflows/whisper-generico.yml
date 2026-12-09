@@ -4,6 +4,7 @@ name: whisper-generico
 # EXCEPTION_ILLEGAL_INSTRUCTION. A DLL sai como artefato; para embuti-la no app, passe -PwhisperGenerico=<dll> ao Gradle
 # (ver core/build.gradle). Mesmas opções do build_win.ps1 do whisper-jni, mais as quatro chaves do ggml desligadas.
 on:
+  workflow_call: # usado pelo instalador.yml
   workflow_dispatch:
   pull_request:
     paths: ['.github/workflows/whisper-generico.yml']
