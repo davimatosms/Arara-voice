@@ -81,14 +81,14 @@ final class HomePage extends MainView.Page {
         if (solo != null) spaceHint.setText(solo);
         else spaceHint.setText(SPACE_TEXT);
         spaceHint.setVisible(solo != null || s.hotkey().endsWith("+Space"));
-        boolean cpu = Ui.MAC ? !br.arara.core.AraraCore.gpuOn(s) : s.accel() != Settings.Accel.VULKAN;
+        boolean cpu = !Ui.MAC || !br.arara.core.AraraCore.gpuOn(s);
         grid.removeAll();
         grid.add(status("cpu", "Modelo de voz", Ui.modelName(s.model()) + " · 100% local",
                 modelState.getText(), modelState.getForeground()));
         grid.add(status("mic", "Microfone",
                 s.microphone() == null ? "Microfone padrão do sistema" : s.microphone(), "Pronto", Theme.READY));
-        grid.add(status("settings-2", "Aceleração", cpu ? "CPU agora · Vulkan é opcional" : "Vulkan · placa de vídeo",
-                cpu ? "Opcional" : "Ligado", cpu ? Theme.SUPPORT : Theme.READY));
+        grid.add(status("settings-2", "Aceleração", cpu ? (Ui.MAC ? "CPU agora · Vulkan é opcional" : "Processador (CPU)") : "Vulkan · placa de vídeo",
+                cpu ? (Ui.MAC ? "Opcional" : "CPU") : "Ligado", cpu ? Theme.SUPPORT : Theme.READY));
         grid.add(status("history", "Histórico", "Salvo só neste computador", "Ligado", Theme.READY));
         revalidate();
         repaint();
