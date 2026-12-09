@@ -36,14 +36,25 @@ jobs:
           cmake --build build --config Release
           cmake --install build
           if (-not (Test-Path out/whisper-jni.dll)) { throw 'whisper-jni.dll não gerada' }
+      - name: Diagnóstico do build interno do whisper.cpp
+        working-directory: whisper-jni
+        run: |
+          Get-ChildItem build -Recurse -Filter CMakeCache.txt | ForEach-Object { $_.FullName; Select-String -Path $_.FullName -Pattern '^GGML_(NATIVE|AVX|AVX2|AVX512|FMA|F16C|STATIC)[:A-Z_]*=|CMAKE_C_FLAGS:|CMAKE_CXX_FLAGS:' | ForEach-Object Line }
+          Get-ChildItem build -Recurse -Include *.vcxproj | Select-String -Pattern 'EnableEnhancedInstructionSet|/arch:' | Select-Object -First 20 | ForEach-Object { "$($_.Path): $($_.Line.Trim())" }
       - name: Conferir que não há instruções AVX (registradores ymm)
         working-directory: whisper-jni
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -like '*Hostx64\x64*' } | Select-Object -First 1
           & $dumpbin.FullName /disasm out/whisper-jni.dll | Out-File disasm.txt
-          $avx = Select-String -Path disasm.txt -Pattern '\bymm\d+\b' -List
-          if ($avx) { throw "A DLL ainda tem instruções AVX: $($avx.Line)" }
+          $hits = Select-String -Path disasm.txt -Pattern '\bymm\d+\b'
+          "Linhas com ymm: $($hits.Count)"
+          if ($hits) {
+            $first = $hits[0].LineNumber
+            "Contexto da primeira (linha $first):"
+            Get-Content disasm.txt | Select-Object -Skip ([Math]::Max(0, $first - 40)) -First 50
+            throw "A DLL ainda tem instruções AVX ($($hits.Count) linhas)"
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: whisper-jni-generico-win-x64
