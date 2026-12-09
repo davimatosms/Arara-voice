@@ -1,0 +1,51 @@
+name: whisper-generico
+# Compila o whisper-jni 1.7.1 (whisper.cpp junto) para Windows x64 SEM AVX/AVX2/FMA/F16C, para processadores
+# antigos (i7-2600, i7-3770: issues #139 e #106). O whisper-jni.dll do jar oficial usa AVX2 e o processo morre com
+# EXCEPTION_ILLEGAL_INSTRUCTION. A DLL sai como artefato; para embuti-la no app, passe -PwhisperGenerico=<dll> ao Gradle
+# (ver core/build.gradle). Mesmas opções do build_win.ps1 do whisper-jni, mais as quatro chaves do ggml desligadas.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/whisper-generico.yml']
+
+permissions:
+  contents: read
+
+env:
+  WHISPER_JNI_TAG: v1.7.1
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: whisper-jni (com o submódulo whisper.cpp)
+        run: git clone --depth 1 --branch $env:WHISPER_JNI_TAG --recurse-submodules --shallow-submodules https://github.com/GiviMAD/whisper-jni.git whisper-jni
+      - name: Compilar sem AVX/AVX2/FMA/F16C
+        working-directory: whisper-jni
+        run: |
+          cmake -B build -DCMAKE_INSTALL_PREFIX=out -DBUILD_SHARED_LIBS=0 -DGGML_STATIC=1 `
+            -DGGML_NATIVE=OFF -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF
+          cmake --build build --config Release
+          cmake --install build
+          if (-not (Test-Path out/whisper-jni.dll)) { throw 'whisper-jni.dll não gerada' }
+      - name: Conferir que não há instruções AVX (registradores ymm)
+        working-directory: whisper-jni
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -like '*Hostx64\x64*' } | Select-Object -First 1
+          & $dumpbin.FullName /disasm out/whisper-jni.dll | Out-File disasm.txt
+          $avx = Select-String -Path disasm.txt -Pattern '\bymm\d+\b' -List
+          if ($avx) { throw "A DLL ainda tem instruções AVX: $($avx.Line)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-jni-generico-win-x64
+          path: whisper-jni/out/whisper-jni.dll
+          if-no-files-found: error
