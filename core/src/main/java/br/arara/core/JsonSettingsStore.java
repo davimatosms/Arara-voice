@@ -59,7 +59,8 @@ final class JsonSettingsStore implements SettingsStore {
                 m.get("longPressKey") instanceof String s ? s : d.longPressKey(),
                 m.get("longPressMs") instanceof Number n ? Settings.clampLongPress(n.intValue()) : d.longPressMs(),
                 m.get("cancelKey") instanceof String s && Hotkey.cancelKey(s) != null ? s : d.cancelKey(), // ausente ou inválida = Esc
-                m.get("keepClipboard") instanceof Boolean b ? b : d.keepClipboard()); // ausente = devolve o que estava copiado
+                m.get("keepClipboard") instanceof Boolean b ? b : d.keepClipboard(), // ausente = devolve o que estava copiado
+                m.get("normalizeVolume") instanceof Boolean b ? b : d.normalizeVolume()); // ausente = normaliza
     }
 
     private static <E extends Enum<E>> E enumOr(Class<E> type, Object value, E fallback) {
@@ -98,7 +99,8 @@ final class JsonSettingsStore implements SettingsStore {
                 + "  \"longPressKey\": " + Json.quote(s.longPressKey()) + ",\n"
                 + "  \"longPressMs\": " + s.longPressMs() + ",\n"
                 + "  \"cancelKey\": " + Json.quote(s.cancelKey()) + ",\n"
-                + "  \"keepClipboard\": " + s.keepClipboard() + "\n"
+                + "  \"keepClipboard\": " + s.keepClipboard() + ",\n"
+                + "  \"normalizeVolume\": " + s.normalizeVolume() + "\n"
                 + "}\n");
         cached = s;
     }

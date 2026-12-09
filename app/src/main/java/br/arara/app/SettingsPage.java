@@ -152,8 +152,11 @@ final class SettingsPage extends MainView.Page {
                                 br.arara.core.AraraCore.gpuOn(s) ? 0 : 1, "Aceleração",
                                 i -> update(x -> x.withAccel(i == 0 ? Settings.Accel.AUTO : Settings.Accel.CPU_ONLY))))
                 : null; // Windows/Linux: o whisper empacotado só roda em CPU, então não há o que escolher
+        JComponent normalizeRow = row("Normalizar o volume", "Sobe o volume de gravações baixas antes de transcrever, o que ajuda o reconhecimento.",
+                Ui.toggle(s.normalizeVolume(), "Normalizar o volume", on -> update(x -> x.withNormalizeVolume(on))));
         content.add(section("Voz e captura", Ui.MAC ? "Microfone, modelo e aceleração." : "Microfone e modelo.",
-                accelRow == null ? new JComponent[] {micRow, modelRow} : new JComponent[] {micRow, modelRow, accelRow}));
+                accelRow == null ? new JComponent[] {micRow, modelRow, normalizeRow}
+                        : new JComponent[] {micRow, modelRow, accelRow, normalizeRow}));
 
         content.add(soundSection(s));
 

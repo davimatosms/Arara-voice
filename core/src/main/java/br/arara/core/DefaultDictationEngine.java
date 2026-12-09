@@ -86,6 +86,7 @@ final class DefaultDictationEngine implements DictationEngine {
     private static final int SOUND_MARGIN_MS = 60;
     private FocusProbe focusProbe; // null: sem aviso de "não colou" (testes)
     private SettingsStore warnSettings;
+    private volatile java.util.function.BooleanSupplier normalize = () -> false; // "Normalizar o volume"; testes: desligado
     private SettingsStore soundSettings; // null: sem som (testes)
     private int skip; // amostras de 16 kHz a descartar no começo
     private DictationState state = DictationState.IDLE;
@@ -222,6 +223,15 @@ final class DefaultDictationEngine implements DictationEngine {
     /** Liga o registro "fim→colado": o texto do rótulo (o modelo em uso) vem de fora. */
     void setLatencyLog(Supplier<String> model) {
         latencyModel = model;
+    }
+
+    /** Liga a normalização de volume dos trechos que vão para a transcrição e para a prévia. */
+    void setNormalizeVolume(java.util.function.BooleanSupplier on) {
+        normalize = on;
+    }
+
+    private short[] level(short[] pcm) {
+        return normalize.getAsBoolean() ? AudioLevel.normalize(pcm) : pcm;
     }
 
     void setSoundSettings(SettingsStore store) {
@@ -395,7 +405,7 @@ final class DefaultDictationEngine implements DictationEngine {
     private void runPreview(Take t, int key, int to, short[] pcm) {
         try {
             long start = System.nanoTime();
-            String text = preview.transcribe(pcm, t.confirmedText);
+            String text = preview.transcribe(level(pcm), t.confirmedText);
             double took = (System.nanoTime() - start) / 1e9;
             t.slowPreviews = took > PREVIEW_SLOW ? t.slowPreviews + 1 : 0;
             if (t.slowPreviews >= 3) t.noPreview = true;
@@ -460,7 +470,7 @@ final class DefaultDictationEngine implements DictationEngine {
         try {
             // O texto anterior vai de contexto: mantém pontuação e continuidade entre os trechos.
             long start = nanos.getAsLong();
-            String part = transcriber.transcribe(pcm, t.text.toString());
+            String part = transcriber.transcribe(level(pcm), t.text.toString());
             double took = (nanos.getAsLong() - start) / 1e9, secs = pcm.length / (double) Vad.RATE;
             rtf = took / secs;
             t.whisperSec += took;

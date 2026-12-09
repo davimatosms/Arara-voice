@@ -24,6 +24,7 @@ package br.arara.core;
  * @param warnNoPaste "Avisar quando não der para colar": sem campo de texto em foco, mostra o ditado para copiar (padrão: ligado)
  * @param cancelKey   tecla que cancela o ditado em andamento (padrão: Esc); vale com {@code escCancels} ligado
  * @param keepClipboard "Deixar o texto na área de transferência": não devolve o que estava copiado antes (padrão: desligado)
+ * @param normalizeVolume "Normalizar o volume": sobe o ganho de gravações baixas antes de transcrever (padrão: ligado)
  * @param longPress   só Windows: "Segurar uma tecla" no lugar do atalho; ouve depois de segurar {@code longPressKey}
  *                    por {@code longPressMs} e enquanto ela seguir apertada. Com ele ligado, o atalho normal não vale
  * @param longPressKey tecla sozinha, no formato do {@link Hotkey} ("CapsLock", "F13", "RCtrl")
@@ -55,7 +56,8 @@ public record Settings(
         String longPressKey,
         int longPressMs,
         String cancelKey,
-        boolean keepClipboard) {
+        boolean keepClipboard,
+        boolean normalizeVolume) {
 
     public static final int LONG_PRESS_MIN_MS = 500, LONG_PRESS_MAX_MS = 3000;
 
@@ -93,110 +95,114 @@ public record Settings(
         return new Settings("Ctrl+Shift+Space", Model.PRECISO, Accel.CPU, null, true, true, true, true, null,
                 Macaw.CANINDE, false, false, false, true, Sound.ARARA, 50, SoundLength.NORMAL,
                 PopupStyle.COMPLETO, true, AraraCore.LINUX ? PasteKeys.CTRL_SHIFT_V : PasteKeys.CTRL_V, true,
-                false, "CapsLock", 1500, "Esc", false);
+                false, "CapsLock", 1500, "Esc", false, true);
     }
 
     public Settings withHotkey(String v) {
-        return new Settings(v, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(v, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withModel(Model v) {
-        return new Settings(hotkey, v, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, v, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withAccel(Accel v) {
-        return new Settings(hotkey, model, v, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, v, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withMicrophone(String v) {
-        return new Settings(hotkey, model, accel, v, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, v, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withStartWithWindows(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, v, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, v, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withShowPopup(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, v, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, v, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withEscCancels(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, v, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, v, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withCheckUpdates(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, v, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, v, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withSkippedVersion(String v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, v, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, v, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withMacaw(Macaw v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, v, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, v, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withLightMode(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, v, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, v, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withMacawIcon(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, v, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, v, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withHoldToTalk(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, v, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, v, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withSoundOn(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, v, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, v, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withSound(Sound v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, v, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, v, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withSoundVolume(int v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, Math.max(0, Math.min(100, v)), soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, Math.max(0, Math.min(100, v)), soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withPopupStyle(PopupStyle v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, v, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, v, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withSoundLength(SoundLength v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, v, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, v, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withHideDock(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, v, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, v, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withPasteKeys(PasteKeys v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, v, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, v, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withWarnNoPaste(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, v, longPress, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, v, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withLongPress(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, v, longPressKey, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, v, longPressKey, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withLongPressKey(String v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, v, longPressMs, cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, v, longPressMs, cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withLongPressMs(int v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, clampLongPress(v), cancelKey, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, clampLongPress(v), cancelKey, keepClipboard, normalizeVolume);
     }
 
     public Settings withCancelKey(String v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, v, keepClipboard);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, v, keepClipboard, normalizeVolume);
     }
 
     public Settings withKeepClipboard(boolean v) {
-        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, v);
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, v, normalizeVolume);
+    }
+
+    public Settings withNormalizeVolume(boolean v) {
+        return new Settings(hotkey, model, accel, microphone, startWithWindows, showPopup, escCancels, checkUpdates, skippedVersion, macaw, lightMode, macawIcon, holdToTalk, soundOn, sound, soundVolume, soundLength, popupStyle, hideDock, pasteKeys, warnNoPaste, longPress, longPressKey, longPressMs, cancelKey, keepClipboard, v);
     }
 }
