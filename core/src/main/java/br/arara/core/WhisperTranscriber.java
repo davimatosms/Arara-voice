@@ -358,72 +358,14 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
      * @return false se {@code cancelled} pediu para parar (o .part fica para continuar depois)
      */
     /** SHA-256 diferente do esperado: o arquivo já foi apagado. */
-    static final class ChecksumMismatch extends IOException {
+    static final class ChecksumMismatch extends DownloadException {
         ChecksumMismatch() {
-            super("O arquivo baixado veio corrompido e foi apagado. Tente de novo.");
+            super(DownloadException.Kind.CHECKSUM, "O arquivo baixado veio corrompido e foi apagado. Tente de novo.", null, null);
         }
     }
 
     static boolean download(URI url, String sha256, Path target, AraraCore.DownloadProgress progress,
             BooleanSupplier cancelled) throws IOException {
-        Files.createDirectories(target.getParent());
-        Path part = target.resolveSibling(target.getFileName() + ".part");
-        long have = Files.exists(part) ? Files.size(part) : 0;
-        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
-                .connectTimeout(Duration.ofSeconds(15)).build();
-        HttpRequest.Builder request = HttpRequest.newBuilder(url);
-        if (have > 0) request.header("Range", "bytes=" + have + "-");
-        HttpResponse<InputStream> response;
-        try {
-            response = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Download interrompido.", e);
-        }
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-        try (InputStream in = response.body()) {
-            int status = response.statusCode();
-            if (status == 416) { // .part maior que o arquivo: recomeça do zero
-                Files.deleteIfExists(part);
-                return download(url, sha256, target, progress, cancelled);
-            }
-            boolean resume = status == 206
-                    && response.headers().firstValue("content-range").orElse("").startsWith("bytes " + have + "-");
-            if (status != 200 && !resume) {
-                throw new IOException("Falha ao baixar (HTTP " + status + ").");
-            }
-            byte[] buf = new byte[1 << 20];
-            if (resume) {
-                try (InputStream old = Files.newInputStream(part)) {
-                    for (int n; (n = old.read(buf)) > 0; ) digest.update(buf, 0, n);
-                }
-            } else {
-                have = 0;
-            }
-            long length = response.headers().firstValueAsLong("content-length").orElse(-1);
-            long total = length > 0 ? have + length : -1;
-            try (OutputStream out = resume ? Files.newOutputStream(part, StandardOpenOption.APPEND) : Files.newOutputStream(part)) {
-                long done = have;
-                progress.update(done, total);
-                for (int n; (n = in.read(buf)) > 0; ) {
-                    if (cancelled.getAsBoolean()) return false;
-                    out.write(buf, 0, n);
-                    digest.update(buf, 0, n);
-                    done += n;
-                    progress.update(done, total);
-                }
-            }
-        }
-        if (!HexFormat.of().formatHex(digest.digest()).equals(sha256)) {
-            Files.deleteIfExists(part);
-            throw new ChecksumMismatch();
-        }
-        Files.move(part, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        return true;
+        return Downloads.download(url, sha256, target, progress, cancelled, Downloads.Config.DEFAULT);
     }
 }

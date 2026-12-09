@@ -1,6 +1,7 @@
 package br.arara.app;
 
 import br.arara.core.AraraCore;
+import br.arara.core.DownloadException;
 
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -34,6 +35,10 @@ final class ModelDownload {
     long done, total = -1;
     /** Causa do último erro de carregamento (FAILED), para mostrar e registrar. */
     String error = "";
+    /** Detalhes técnicos do último erro (classe, mensagem, servidor, Java, sistema) para "Copiar diagnóstico". */
+    String diagnostic = "";
+    /** O último erro foi só falta de internet (some sozinho); false = causa específica (certificado, HTTP, disco…). */
+    boolean offline = true;
     /** Bytes por segundo, média dos últimos 5 s. */
     double speed;
     private boolean running, again;
@@ -66,9 +71,15 @@ final class ModelDownload {
                 end = Phase.READY;
             } catch (IOException e) {
                 end = Phase.PAUSED;
+                error = String.valueOf(e.getMessage());
+                diagnostic = DownloadException.diagnostic(e);
+                offline = !(e instanceof DownloadException d)
+                        || d.kind() == DownloadException.Kind.NO_CONNECTION || d.kind() == DownloadException.Kind.DNS;
+                java.util.logging.Logger.getLogger(ModelDownload.class.getName()).log(java.util.logging.Level.WARNING, "download do modelo falhou", e);
             } catch (RuntimeException | LinkageError e) {
                 end = Phase.FAILED;
                 error = String.valueOf(e.getMessage());
+                diagnostic = DownloadException.diagnostic(e);
                 java.util.logging.Logger.getLogger(ModelDownload.class.getName()).log(java.util.logging.Level.WARNING, "modelo não carregou", e);
             }
             Phase result = end;
