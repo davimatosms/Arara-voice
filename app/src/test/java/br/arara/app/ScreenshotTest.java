@@ -333,7 +333,7 @@ class ScreenshotTest {
             v.onState(DictationState.PASTED);
             v.show(0);
             save(v, 1100, 720, "segurar-tecla-inicio");
-            v.show(34);
+            v.show(4);
             save(v, 1100, 1860, "segurar-tecla-configuracoes");
         });
     }
@@ -381,7 +381,7 @@ class ScreenshotTest {
                 String t = light ? "-claro" : "";
                 DemoCore core = new DemoCore();
                 MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
-                view.show(34);
+                view.show(4);
                 save(view, 1100, 2900, dir + "1-configuracoes" + t);
                 if (light) break;
                 UninstallDialog mac = new UninstallDialog(br.arara.core.Uninstaller.Os.MAC, "~/Library/Application Support/Arara");
@@ -443,7 +443,7 @@ class ScreenshotTest {
             UpdateUi ui = new UpdateUi(new JFrame(), Main.demoUpdates(), null, () -> {});
             SettingsPage settings = view.settingsPage();
             settings.updates(ui);
-            view.show(34);
+            view.show(4);
             save(view, 1100, 1860, dir + "5-configuracoes");
             // 5b: só o cartão, um por estado, empilhados.
             String[][] states = {{"Procurar agora", "g"}, {"Procurando…", "s"}, {"Você tem a versão mais nova", "c"},
@@ -765,7 +765,7 @@ class ScreenshotTest {
     private static void configuracoes(DemoCore core, String name) {
         MainView v = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
         v.onState(DictationState.PASTED);
-        v.show(34);
+        v.show(4);
         save(v, 1100, 776, name);
     }
 
