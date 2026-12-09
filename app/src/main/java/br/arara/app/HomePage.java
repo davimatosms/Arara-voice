@@ -87,7 +87,7 @@ final class HomePage extends MainView.Page {
                 modelState.getText(), modelState.getForeground()));
         grid.add(status("mic", "Microfone",
                 s.microphone() == null ? "Microfone padrão do sistema" : s.microphone(), "Pronto", Theme.READY));
-        grid.add(status("settings-2", "Aceleração", cpu ? (Ui.MAC ? "CPU agora · Vulkan é opcional" : "Processador (CPU)") : "Vulkan · placa de vídeo",
+        grid.add(status("settings-2", "Aceleração", cpu ? (Ui.MAC ? "CPU agora · Metal é opcional" : "Processador (CPU)") : "Metal · placa de vídeo",
                 cpu ? (Ui.MAC ? "Opcional" : "CPU") : "Ligado", cpu ? Theme.SUPPORT : Theme.READY));
         grid.add(status("history", "Histórico", "Salvo só neste computador", "Ligado", Theme.READY));
         revalidate();
