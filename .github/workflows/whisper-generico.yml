@@ -1,0 +1,69 @@
+name: whisper-generico
+# Compila o whisper-jni 1.7.1 (whisper.cpp junto) para Windows x64 SEM AVX/AVX2/FMA/F16C, para processadores
+# antigos (i7-2600, i7-3770: issues #139 e #106). O whisper-jni.dll do jar oficial usa AVX2 e o processo morre com
+# EXCEPTION_ILLEGAL_INSTRUCTION. A DLL sai como artefato; para embuti-la no app, passe -PwhisperGenerico=<dll> ao Gradle
+# (ver core/build.gradle). Mesmas opções do build_win.ps1 do whisper-jni, mais as quatro chaves do ggml desligadas.
+on:
+  workflow_call: # usado pelo instalador.yml
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/whisper-generico.yml']
+
+permissions:
+  contents: read
+
+env:
+  WHISPER_JNI_TAG: v1.7.1
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: whisper-jni (com o submódulo whisper.cpp)
+        run: git clone --depth 1 --branch $env:WHISPER_JNI_TAG --recurse-submodules --shallow-submodules https://github.com/GiviMAD/whisper-jni.git whisper-jni
+      - name: Compilar sem AVX/AVX2/FMA/F16C
+        working-directory: whisper-jni
+        run: |
+          cmake -B build -DCMAKE_INSTALL_PREFIX=out -DBUILD_SHARED_LIBS=0 -DGGML_STATIC=1 `
+            -DGGML_NATIVE=OFF -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF `
+            -DCMAKE_SHARED_LINKER_FLAGS=/MAP
+          cmake --build build --config Release
+          cmake --install build
+          if (-not (Test-Path out/whisper-jni.dll)) { throw 'whisper-jni.dll não gerada' }
+      - name: Conferir que não há AVX no código do ggml/whisper
+        working-directory: whisper-jni
+        # A biblioteca padrão do C++ (STL, ligada estaticamente) traz algoritmos vetorizados (__std_find_trivial,
+        # __std_search etc.) com AVX2, mas só os chama depois de checar __isa_available em tempo de execução, então
+        # rodam em CPU sem AVX2. Por isso o ymm da STL é aceito. Qualquer ymm fora disso (ggml, whisper) reprova.
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $dumpbin = Get-ChildItem "$vs\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -like '*Hostx64\x64*' } | Select-Object -First 1
+          & $dumpbin.FullName /disasm out/whisper-jni.dll | Out-File disasm.txt
+          $map = Get-ChildItem build -Recurse -Filter whisper-jni.map | Select-Object -First 1
+          if (-not $map) { throw 'mapa do linker (whisper-jni.map) não gerado' }
+          # símbolos do mapa: "0001:00001234  nome  0000000180002234 f  obj"
+          $syms = foreach ($l in Get-Content $map.FullName) {
+            if ($l -match '^\s*[0-9a-f]{4}:[0-9a-f]{8}\s+(\S+)\s+([0-9a-f]{16})\s+f') { [pscustomobject]@{ Addr = [Convert]::ToUInt64($Matches[2], 16); Name = $Matches[1] } }
+          }
+          $syms = $syms | Sort-Object Addr
+          "Símbolos de função no mapa: $($syms.Count)"
+          $addrs = Select-String -Path disasm.txt -Pattern '^\s+([0-9A-F]{16}):.*\bymm\d+\b' | ForEach-Object { [Convert]::ToUInt64($_.Matches[0].Groups[1].Value, 16) }
+          "Linhas com ymm: $($addrs.Count)"
+          $names = foreach ($a in $addrs) { ($syms | Where-Object { $_.Addr -le $a } | Select-Object -Last 1).Name }
+          $unique = $names | Sort-Object -Unique
+          $unique | ForEach-Object { "  ymm em: $_" }
+          $bad = $unique | Where-Object { $_ -notmatch '__std_|_Finding|_Find_seq|_Find_|_Swap_|_Rotating|_Sorting|_Minmax|__isa|memcpy|memmove|memset|memchr|strlen|wcslen' }
+          if ($bad) { throw "ymm fora da STL/CRT (precisa de revisão): $($bad -join ', ')" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-jni-generico-win-x64
+          path: whisper-jni/out/whisper-jni.dll
+          if-no-files-found: error

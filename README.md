@@ -86,6 +86,12 @@ Aplicativos, tente abrir uma vez e depois vá em **Ajustes do Sistema › Privac
 O passo a passo, as permissões (Microfone e Acessibilidade) e a alternativa pelo Terminal estão em
 [docs/macos.md](docs/macos.md).
 
+**O Arara fecha sozinho ao abrir, num PC antigo (Windows).**<br>
+Processadores sem AVX2 (Core i7 de 2ª e 3ª geração, como o i7-2600 e o i7-3770) derrubam o motor de voz padrão. O Arara
+detecta isso e, quando o build traz o motor genérico (sem AVX2), passa a usá-lo e lembra a escolha (arquivos
+`whisper-nativo-em-teste` e `whisper-generico` na pasta de dados). Sem o motor genérico no build, mostra um aviso em vez
+de fechar. Se continuar travando, abra uma [issue](https://github.com/davimatosms/Arara-voice/issues) com o modelo do processador.
+
 **Precisa de internet?**<br>
 Só para baixar o modelo de voz na primeira vez. Depois disso, o ditado funciona offline.
 

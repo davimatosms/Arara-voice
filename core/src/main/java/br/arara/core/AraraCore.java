@@ -138,7 +138,7 @@ public final class AraraCore implements AutoCloseable {
             Supplier<Settings.Model> model = () -> s.load().model();
             parakeet[0] = new ParakeetTranscriber(models, model);
             return new ModelRouter(new WhisperTranscriber(models, model)
-                    .gpu(() -> Gpu.enabled(s.load()), dataDir.resolve(Gpu.MARKER)), parakeet[0], model);
+                    .gpu(() -> Gpu.enabled(s.load()), dataDir.resolve(Gpu.MARKER)).nativeGuard(dataDir), parakeet[0], model);
         }, s -> new WhisperTranscriber.Preview(models, () -> s.load().model(), parakeet[0]));
     }
 
