@@ -108,12 +108,13 @@ final class Downloads {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
-        long[] last = {System.nanoTime()}; // última vez que chegaram bytes
-        boolean[] stalled = {false};
+        // lidos pelo vigia em outra thread: precisam ser atômicos para a mudança ser vista na hora
+        java.util.concurrent.atomic.AtomicLong last = new java.util.concurrent.atomic.AtomicLong(System.nanoTime()); // última vez que chegaram bytes
+        java.util.concurrent.atomic.AtomicBoolean stalled = new java.util.concurrent.atomic.AtomicBoolean();
         InputStream in = response.body();
         ScheduledFuture<?> dog = WATCHDOG.scheduleWithFixedDelay(() -> {
-            if (System.nanoTime() - last[0] > cfg.stall().toNanos()) {
-                stalled[0] = true;
+            if (System.nanoTime() - last.get() > cfg.stall().toNanos()) {
+                stalled.set(true);
                 try {
                     in.close();
                 } catch (IOException ignored) {
@@ -151,10 +152,10 @@ final class Downloads {
                     try {
                         n = in.read(buf);
                     } catch (IOException e) {
-                        throw classify(e, url, stalled[0]);
+                        throw classify(e, url, stalled.get());
                     }
                     if (n <= 0) break;
-                    last[0] = System.nanoTime();
+                    last.set(System.nanoTime());
                     if (cancelled.getAsBoolean()) return false;
                     try {
                         out.write(buf, 0, n);
@@ -166,7 +167,7 @@ final class Downloads {
                     progress.update(done, total);
                 }
             }
-            if (stalled[0]) throw classify(new IOException("sem dados"), url, true);
+            if (stalled.get()) throw classify(new IOException("sem dados"), url, true);
             if (total > 0 && done < total) { // a conexão fechou antes da hora: guarda o .part e tenta continuar
                 throw new DownloadException(DownloadException.Kind.OTHER,
                         "A conexão caiu no meio do download. O que já foi baixado fica guardado.",
