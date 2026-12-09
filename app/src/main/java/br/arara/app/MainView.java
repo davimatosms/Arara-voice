@@ -4,6 +4,7 @@ import br.arara.core.DictationEngine;
 import br.arara.core.DictationListener;
 import br.arara.core.DictationState;
 import br.arara.core.DictionaryStore;
+import br.arara.core.SnippetStore;
 import br.arara.core.HistoryEntry;
 import br.arara.core.HistoryStore;
 import br.arara.core.Settings;
@@ -42,7 +43,8 @@ final class MainView extends JPanel implements DictationListener {
     }
 
     private static final String[][] MENU = {
-            {"Início", "house"}, {"Histórico", "history"}, {"Dicionário", "book-open"}, {"Configurações", "settings-2"}};
+            {"Início", "house"}, {"Histórico", "history"}, {"Dicionário", "book-open"}, {"Frases-atalho", "zap"},
+            {"Configurações", "settings-2"}};
 
     private final SettingsStore settings;
     private final Page[] pages;
@@ -58,14 +60,16 @@ final class MainView extends JPanel implements DictationListener {
     private Page current;
     private DictationState last = DictationState.IDLE;
 
-    MainView(DictationEngine engine, HistoryStore history, DictionaryStore dictionary, SettingsStore settings) {
+    MainView(DictationEngine engine, HistoryStore history, DictionaryStore dictionary, SnippetStore snippets,
+            SettingsStore settings) {
         super(new BorderLayout());
         this.settings = settings;
         setBackground(Theme.BG);
         pages = new Page[] {
-                new HomePage(engine, settings, () -> show(3), modelBadge),
+                new HomePage(engine, settings, () -> show(4), modelBadge),
                 new HistoryPage(history, dictionary, this::refresh, this::addToDictionary),
                 new DictionaryPage(dictionary, history, this::refresh),
+                new SnippetsPage(snippets, this::refresh),
                 new SettingsPage(settings, history, this::refresh)};
 
         add(sidebar(), BorderLayout.WEST);
@@ -113,8 +117,13 @@ final class MainView extends JPanel implements DictationListener {
         ((DictionaryPage) pages[2]).prefill(term);
     }
 
+    /** Para os testes de tela. */
+    Page page(int index) {
+        return pages[index];
+    }
+
     SettingsPage settingsPage() {
-        return (SettingsPage) pages[3];
+        return (SettingsPage) pages[4];
     }
 
     /** Estado do modelo de voz no cartão da barra lateral ("Baixando 42%", "Pronto"...). */

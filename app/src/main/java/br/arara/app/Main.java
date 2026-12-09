@@ -5,6 +5,7 @@ import br.arara.core.AraraCore;
 import br.arara.core.DictationEngine;
 import br.arara.core.DictationListener;
 import br.arara.core.DictionaryStore;
+import br.arara.core.SnippetStore;
 import br.arara.core.HistoryStore;
 import br.arara.core.Settings;
 import br.arara.core.SettingsStore;
@@ -94,6 +95,7 @@ public final class Main {
             DictationEngine engine;
             HistoryStore history;
             DictionaryStore dictionary;
+            SnippetStore snippets;
             SettingsStore settings;
             AraraCore real = null;
             if (demo) {
@@ -101,6 +103,7 @@ public final class Main {
                 engine = core.engine();
                 history = core.history();
                 dictionary = core.dictionary();
+                snippets = core.snippets();
                 settings = core.settings();
             } else {
                 try {
@@ -114,6 +117,7 @@ public final class Main {
                 engine = real.engine();
                 history = real.history();
                 dictionary = real.dictionary();
+                snippets = real.snippets();
                 settings = real.settings();
             }
             String notice = real != null ? real.takeNotice() : null;
@@ -138,7 +142,7 @@ public final class Main {
             ModelDownload download = new ModelDownload(core != null ? core::prepareModel : firstRun ? Main::fakeDownload : p -> {});
             Runnable[] onIcon = {() -> {}};
             settings = watch(settings, download::start, onIcon);
-            MainView view = new MainView(engine, history, dictionary, settings);
+            MainView view = new MainView(engine, history, dictionary, snippets, settings);
             download.addListener(() -> modelStatus(view, download.phase, download.fraction()));
             RecordingPopup popup = new RecordingPopup(settings);
             engine.addListener(Ui.onEdt(view));

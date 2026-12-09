@@ -4,6 +4,8 @@ import br.arara.core.DictationEngine;
 import br.arara.core.DictationListener;
 import br.arara.core.DictationState;
 import br.arara.core.DictionaryStore;
+import br.arara.core.Snippet;
+import br.arara.core.SnippetStore;
 import br.arara.core.HistoryEntry;
 import br.arara.core.HistoryStore;
 import br.arara.core.Settings;
@@ -33,17 +35,25 @@ import java.util.regex.Pattern;
 public final class DemoCore {
     private final History history = new History();
     private final Dictionary dictionary = new Dictionary();
+    private final SnippetStore snippets = SnippetStore.inMemory();
     private final SettingsMemory settings = new SettingsMemory();
     private final Engine engine;
 
     public DemoCore() { this(false); }
 
     /** missPaste: todo ditado termina no aviso "Não colou" (para ver o pop-up com {@code --demo --naocolou}). */
-    public DemoCore(boolean missPaste) { engine = new Engine(history, dictionary, missPaste); }
+    public DemoCore(boolean missPaste) {
+        engine = new Engine(history, dictionary, missPaste);
+        snippets.add(new Snippet("prompt revisão", "Revise este código procurando bugs, problemas de segurança e pontos de melhoria.\n"
+                + "Explique cada problema e sugira a correção."));
+        snippets.add(new Snippet("prompt testes", "Escreva testes automatizados para a mudança acima, cobrindo os casos de borda."));
+        snippets.add(new Snippet("assinatura", "Abraços,\nMaria"));
+    }
 
     public DictationEngine engine() { return engine; }
     public HistoryStore history() { return history; }
     public DictionaryStore dictionary() { return dictionary; }
+    public SnippetStore snippets() { return snippets; }
     public SettingsStore settings() { return settings; }
 
     private static final class History implements HistoryStore {

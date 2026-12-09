@@ -67,17 +67,19 @@ public final class AraraCore implements AutoCloseable {
 
     private final HistoryStore history;
     private final DictionaryStore dictionary;
+    private final SnippetStore snippets;
     private final SettingsStore settings;
     private final Transcriber transcriber;
     private final Transcriber preview; // null: sem prévia
     private final DefaultDictationEngine engine;
     private GlobalHotkey hotkey; // null no macOS enquanto o Arara não tem permissão de Acessibilidade
 
-    private AraraCore(HistoryStore history, DictionaryStore dictionary, SettingsStore settings,
+    private AraraCore(HistoryStore history, DictionaryStore dictionary, SnippetStore snippets, SettingsStore settings,
             Transcriber transcriber, Transcriber preview, DefaultDictationEngine engine, GlobalHotkey hotkey) {
         this.preview = preview;
         this.history = history;
         this.dictionary = dictionary;
+        this.snippets = snippets;
         this.settings = settings;
         this.transcriber = transcriber;
         this.engine = engine;
@@ -156,6 +158,7 @@ public final class AraraCore implements AutoCloseable {
         }
         HistoryStore history = new JsonlHistoryStore(dataDir.resolve("historico.jsonl"));
         DictionaryStore dictionary = new JsonDictionaryStore(dataDir.resolve("dicionario.json"));
+        SnippetStore snippets = new JsonSnippetStore(dataDir.resolve("frases.json"));
         SettingsStore stored = Startup.system().wrap(new JsonSettingsStore(dataDir.resolve("config.json")));
         // No Wayland o JNativeHook não ouve teclas fora das janelas do Arara. Com permissão de ler o teclado, o
         // Arara ouve direto do kernel (evdev); no GNOME, o atalho das configurações vira também atalho do sistema.
@@ -170,6 +173,7 @@ public final class AraraCore implements AutoCloseable {
                 new Microphone(() -> settings.load().microphone()),
                 new ClipboardPaster(() -> settings.load().pasteKeys() == Settings.PasteKeys.CTRL_SHIFT_V,
                         () -> settings.load().keepClipboard()), preview);
+        engine.setSnippets(snippets);
         engine.setSoundSettings(settings);
         engine.setNormalizeVolume(() -> settings.load().normalizeVolume());
         engine.setLatencyLog(() -> settings.load().model().name());
@@ -190,7 +194,7 @@ public final class AraraCore implements AutoCloseable {
                 throw new IllegalStateException("Não consegui registrar o atalho global.", e);
             }
         }
-        AraraCore core = new AraraCore(history, dictionary, settings, transcriber, preview, engine, hotkey);
+        AraraCore core = new AraraCore(history, dictionary, snippets, settings, transcriber, preview, engine, hotkey);
         core.notice = notice;
         core.shortcut = shortcut;
         core.keyboard = keyboard;
@@ -286,6 +290,10 @@ public final class AraraCore implements AutoCloseable {
 
     public DictionaryStore dictionary() {
         return dictionary;
+    }
+
+    public SnippetStore snippets() {
+        return snippets;
     }
 
     public SettingsStore settings() {

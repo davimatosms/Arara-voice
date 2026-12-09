@@ -70,6 +70,7 @@ final class DefaultDictationEngine implements DictationEngine {
     static final double PREVIEW_SLOW = 2.0;
     private final HistoryStore history;
     private final DictionaryStore dictionary;
+    private volatile SnippetStore snippets; // frases-atalho; null: sem
     private final Transcriber transcriber;
     private final AudioSource mic;
     private final Paster paster;
@@ -150,6 +151,10 @@ final class DefaultDictationEngine implements DictationEngine {
         this.transcriber = transcriber;
         this.mic = mic;
         this.paster = paster;
+    }
+
+    void setSnippets(SnippetStore snippets) {
+        this.snippets = snippets;
     }
 
     @Override
@@ -563,7 +568,10 @@ final class DefaultDictationEngine implements DictationEngine {
         String text;
         try {
             if (t.failed) throw new IllegalStateException("trecho falhou");
-            text = dictionary.apply(t.text.toString());
+            String spoken = t.text.toString();
+            // Ditado inteiro igual a uma frase-atalho: cola o texto salvo (e é ele que vai para o histórico).
+            SnippetStore sn = snippets;
+            text = (sn == null ? java.util.Optional.<String>empty() : sn.match(spoken)).orElseGet(() -> dictionary.apply(spoken));
         } catch (RuntimeException e) {
             fail("Falha ao transcrever o áudio.");
             return;
