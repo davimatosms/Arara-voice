@@ -139,7 +139,7 @@ final class SnippetsPage extends MainView.Page {
             actions.setOpaque(false);
             actions.add(edit);
             actions.add(remove);
-            JLabel preview = Ui.label(s.texto().replaceAll("\\s*\\R\\s*", "  "), Theme.regular(14), Theme.TEXT_SOFT);
+            JLabel preview = Ui.label(s.texto().replaceAll("\\s*\\R\\s*", " "), Theme.regular(14), Theme.TEXT_SOFT);
             rows.add(line(Ui.label(s.frase(), Theme.bold(16), Theme.TEXT), preview, actions, true));
         }
         if (all.isEmpty()) {
