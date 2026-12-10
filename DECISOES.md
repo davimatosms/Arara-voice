@@ -129,6 +129,9 @@ Implementação:
 - A tela Início mostra um aviso quando o atalho usa Espaço, orientando a trocar se aparecer espaço extra.
 - **O usuário pode trocar** por qualquer combinação de teclas ou por um **botão do mouse** nas configurações.
 - Atenção: no Windows, Ctrl+Alt sozinho equivale ao **AltGr**, que no ABNT2 digita `/ ? ° ª º`. O padrão final não pode ser só Ctrl+Alt.
+- **Segurar uma tecla** (decidido em 2026-11-28, por enquanto só no Windows): alternativa ao atalho, ligada nas Configurações e desligada por padrão. Com ela ligada, o atalho normal e o botão do mouse não valem (é um ou outro). Segurar a tecla escolhida (padrão **CapsLock**) pelo tempo escolhido (padrão **1,5 s**, de 0,5 a 3 s) começa a ouvir; soltar cola. Outra tecla antes do tempo desiste (é a pessoa digitando); depois do tempo, cancela o ditado. Toque rápido mantém a função normal da tecla.
+  - O JNativeHook não engole o CapsLock, então segurá-lo liga as maiúsculas. Quando o ditado foi ativado, o Arara aperta o CapsLock de novo ao soltar (Robot) e o estado volta ao de antes; esses eventos do próprio Arara são ignorados. Vale também para NumLock e ScrollLock.
+  - Fora do Windows fica de fora: no macOS o CapsLock não manda soltar confiável, e no Wayland precisaria do evdev e de tirar o atalho do GNOME.
 
 ### Limite de segurança
 

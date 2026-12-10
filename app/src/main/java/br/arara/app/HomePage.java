@@ -24,6 +24,8 @@ final class HomePage extends MainView.Page {
     private final JLabel spaceHint = Ui.label(SPACE_TEXT,
             Theme.regular(13), Theme.SUPPORT);
     private final JPanel grid = new JPanel(new GridLayout(2, 2, 16, 16));
+    private static final String TOGGLE_TEXT = "Aperte uma vez para começar a ouvir e de novo para colar. Esc cancela.";
+    private final JLabel how = Ui.label(TOGGLE_TEXT, Theme.regular(15), Theme.TEXT_SOFT);
 
     HomePage(DictationEngine engine, SettingsStore settings, Runnable openSettings, JLabel modelState) {
         this.settings = settings;
@@ -44,8 +46,7 @@ final class HomePage extends MainView.Page {
         JPanel text = Ui.column(
                 Ui.gap(14),
                 Ui.label("Pronto para ditar", Theme.bold(22), Theme.TEXT), Ui.gap(8),
-                Ui.label("Aperte uma vez para começar a ouvir e de novo para colar. Esc cancela.",
-                        Theme.regular(15), Theme.TEXT_SOFT),
+                how,
                 Ui.gap(22), Ui.caption("ATALHO"), Ui.gap(8), keys, Ui.gap(8), spaceHint, Ui.gap(16),
                 Ui.row(16, test, change));
 
@@ -69,18 +70,28 @@ final class HomePage extends MainView.Page {
 
     @Override
     String subtitle() {
-        return "Aperte o atalho em qualquer janela, fale e aperte de novo. O texto vai para onde está o cursor.";
+        return br.arara.core.AraraCore.longPressOn(settings.load())
+                ? "Segure a tecla em qualquer janela, fale e solte. O texto vai para onde está o cursor."
+                : "Aperte o atalho em qualquer janela, fale e aperte de novo. O texto vai para onde está o cursor.";
     }
 
     @Override
     void refresh() {
         Settings s = settings.load();
         keys.removeAll();
-        keys.add(Ui.keycaps(s.hotkey()));
-        String solo = SettingsPage.soloWarning(s.hotkey());
-        if (solo != null) spaceHint.setText(solo);
-        else spaceHint.setText(SPACE_TEXT);
-        spaceHint.setVisible(solo != null || s.hotkey().endsWith("+Space"));
+        if (br.arara.core.AraraCore.longPressOn(s)) { // "Segurar uma tecla": o atalho normal não vale
+            keys.add(Ui.keycaps(s.longPressKey()));
+            how.setText("Segure " + s.longPressKey() + " por " + br.arara.core.AraraCore.seconds(s.longPressMs())
+                    + ", fale e solte para colar. Esc cancela.");
+            spaceHint.setVisible(false);
+        } else {
+            keys.add(Ui.keycaps(s.hotkey()));
+            how.setText(TOGGLE_TEXT);
+            String solo = SettingsPage.soloWarning(s.hotkey());
+            if (solo != null) spaceHint.setText(solo);
+            else spaceHint.setText(SPACE_TEXT);
+            spaceHint.setVisible(solo != null || s.hotkey().endsWith("+Space"));
+        }
         boolean cpu = !Ui.MAC || !br.arara.core.AraraCore.gpuOn(s);
         grid.removeAll();
         grid.add(status("cpu", "Modelo de voz", Ui.modelName(s.model()) + " · 100% local",
