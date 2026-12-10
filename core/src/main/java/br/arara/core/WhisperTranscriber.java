@@ -53,6 +53,8 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
     private Settings.Model loaded;
     private Supplier<Boolean> gpu = () -> false;
     private Path gpuMarker;
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(WhisperTranscriber.class.getName());
+    private Path nativeDir;
     private boolean gpuProved; // a primeira transcrição com GPU desta sessão deu certo
     private boolean contextOnGpu; // o contexto carregado usa a GPU (vale até recarregar, mesmo se a configuração mudar)
 
@@ -60,6 +62,12 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
     WhisperTranscriber gpu(Supplier<Boolean> enabled, Path marker) {
         this.gpu = enabled;
         this.gpuMarker = marker;
+        return this;
+    }
+
+    /** Liga a proteção contra CPU sem AVX2 (ver {@link CpuFallback}); dir guarda os marcadores. */
+    WhisperTranscriber nativeGuard(Path dir) {
+        this.nativeDir = dir;
         return this;
     }
 
@@ -228,15 +236,30 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
                     && !downloader.get(URI.create(MODELS_URL + fileName(m)), sha256(m), file, progress, () -> model.get() != m)) {
                 continue;
             }
-            if (whisper == null) {
-                loadNative();
-                WhisperJNI.setLibraryLogger(null); // sem log do whisper.cpp no console
-                whisper = new WhisperJNI();
+            WhisperContext next;
+            boolean contextOnGpuNext;
+            boolean first = whisper == null;
+            boolean guarded = first && nativeDir != null;
+            try {
+                if (first) {
+                    CpuFallback.Mode mode = guarded ? CpuFallback.begin(nativeDir, CpuFallback.windowsX64(),
+                            !CpuFallback.windowsX64() || CpuFallback.hasAvx2()) : CpuFallback.Mode.NORMAL;
+                    if (mode == CpuFallback.Mode.GENERIC) {
+                        LOG.info("CPU sem AVX2 (ou o motor padrão travou antes): usando o motor genérico");
+                        if (!CpuFallback.genericAvailable()) throw new IllegalStateException(CpuFallback.UNSUPPORTED);
+                    }
+                    loadNative(mode == CpuFallback.Mode.GENERIC);
+                    WhisperJNI.setLibraryLogger(null); // sem log do whisper.cpp no console
+                    whisper = new WhisperJNI();
+                }
+                WhisperContextParams cp = new WhisperContextParams();
+                cp.useGPU = useGpu();
+                if (cp.useGPU && !gpuProved) mark(true);
+                next = whisper.init(file, cp);
+                contextOnGpuNext = cp.useGPU;
+            } finally {
+                if (guarded) CpuFallback.loaded(nativeDir); // se o processo morreu, nem chega aqui: o marcador fica
             }
-            WhisperContextParams cp = new WhisperContextParams();
-            cp.useGPU = useGpu();
-            if (cp.useGPU && !gpuProved) mark(true);
-            WhisperContext next = whisper.init(file, cp);
             // O whisper-jni devolve null (sem exceção) quando o whisper.cpp não consegue carregar: falta de memória, arquivo ruim.
             if (next == null) {
                 throw new IllegalStateException("o whisper.cpp não carregou " + file.getFileName() + " (" + Files.size(file)
@@ -244,7 +267,7 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
             }
             if (context != null) context.close();
             context = next;
-            contextOnGpu = cp.useGPU;
+            contextOnGpu = contextOnGpuNext;
             loaded = m;
             loadedFile = file;
             if (m == Settings.Model.PRECISO) {
@@ -261,10 +284,16 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
      * "full" (tudo embutido) e apontamos a libdir do whisper-jni para ela, sem olhar o PATH.
      */
     static synchronized void loadNative() throws IOException {
+        loadNative(false);
+    }
+
+    /** generic: biblioteca sem AVX/AVX2/FMA/F16C (ver {@link CpuFallback}), em vez da que vem no jar do whisper-jni. */
+    static synchronized void loadNative(boolean generic) throws IOException {
         preloadVcomp();
         if (System.getProperty("os.name", "").toLowerCase().contains("win")
                 && System.getProperty("os.arch", "").contains("64") && System.getProperty(LIBDIR) == null) {
-            try (InputStream in = WhisperJNI.class.getResourceAsStream("/win-amd64/whisper-jni_full.dll")) {
+            try (InputStream in = generic ? CpuFallback.class.getResourceAsStream(CpuFallback.GENERIC_RESOURCE)
+                    : WhisperJNI.class.getResourceAsStream("/win-amd64/whisper-jni_full.dll")) {
                 if (in != null) {
                     Path dir = Files.createTempDirectory("arara-whisper-");
                     Path dll = dir.resolve("whisper-jni.dll");
@@ -358,72 +387,14 @@ final class WhisperTranscriber implements Transcriber, AutoCloseable {
      * @return false se {@code cancelled} pediu para parar (o .part fica para continuar depois)
      */
     /** SHA-256 diferente do esperado: o arquivo já foi apagado. */
-    static final class ChecksumMismatch extends IOException {
+    static final class ChecksumMismatch extends DownloadException {
         ChecksumMismatch() {
-            super("O arquivo baixado veio corrompido e foi apagado. Tente de novo.");
+            super(DownloadException.Kind.CHECKSUM, "O arquivo baixado veio corrompido e foi apagado. Tente de novo.", null, null);
         }
     }
 
     static boolean download(URI url, String sha256, Path target, AraraCore.DownloadProgress progress,
             BooleanSupplier cancelled) throws IOException {
-        Files.createDirectories(target.getParent());
-        Path part = target.resolveSibling(target.getFileName() + ".part");
-        long have = Files.exists(part) ? Files.size(part) : 0;
-        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
-                .connectTimeout(Duration.ofSeconds(15)).build();
-        HttpRequest.Builder request = HttpRequest.newBuilder(url);
-        if (have > 0) request.header("Range", "bytes=" + have + "-");
-        HttpResponse<InputStream> response;
-        try {
-            response = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IOException("Download interrompido.", e);
-        }
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-        try (InputStream in = response.body()) {
-            int status = response.statusCode();
-            if (status == 416) { // .part maior que o arquivo: recomeça do zero
-                Files.deleteIfExists(part);
-                return download(url, sha256, target, progress, cancelled);
-            }
-            boolean resume = status == 206
-                    && response.headers().firstValue("content-range").orElse("").startsWith("bytes " + have + "-");
-            if (status != 200 && !resume) {
-                throw new IOException("Falha ao baixar (HTTP " + status + ").");
-            }
-            byte[] buf = new byte[1 << 20];
-            if (resume) {
-                try (InputStream old = Files.newInputStream(part)) {
-                    for (int n; (n = old.read(buf)) > 0; ) digest.update(buf, 0, n);
-                }
-            } else {
-                have = 0;
-            }
-            long length = response.headers().firstValueAsLong("content-length").orElse(-1);
-            long total = length > 0 ? have + length : -1;
-            try (OutputStream out = resume ? Files.newOutputStream(part, StandardOpenOption.APPEND) : Files.newOutputStream(part)) {
-                long done = have;
-                progress.update(done, total);
-                for (int n; (n = in.read(buf)) > 0; ) {
-                    if (cancelled.getAsBoolean()) return false;
-                    out.write(buf, 0, n);
-                    digest.update(buf, 0, n);
-                    done += n;
-                    progress.update(done, total);
-                }
-            }
-        }
-        if (!HexFormat.of().formatHex(digest.digest()).equals(sha256)) {
-            Files.deleteIfExists(part);
-            throw new ChecksumMismatch();
-        }
-        Files.move(part, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        return true;
+        return Downloads.download(url, sha256, target, progress, cancelled, Downloads.Config.DEFAULT);
     }
 }

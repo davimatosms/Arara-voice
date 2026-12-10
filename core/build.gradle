@@ -46,3 +46,15 @@ tasks.register('e2eCp') {
     dependsOn tasks.named('e2eClasses')
     doLast { println 'CP=' + sourceSets.e2e.runtimeClasspath.asPath }
 }
+
+// Windows sem AVX2: biblioteca genérica do whisper-jni (workflow whisper-generico.yml). Se informada, vai para dentro do jar
+// e o Arara a usa quando o processador não tem AVX2 (ver CpuFallback). Ex.: ./gradlew build -PwhisperGenerico=C:/caminho/whisper-jni.dll
+def whisperGenerico = findProperty('whisperGenerico') ?: System.getenv('WHISPER_GENERICO')
+if (whisperGenerico) {
+    tasks.named('processResources') {
+        from(file(whisperGenerico)) {
+            into 'win-amd64-generico'
+            rename { 'whisper-jni.dll' }
+        }
+    }
+}

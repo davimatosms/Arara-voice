@@ -20,7 +20,12 @@ env:
   SIGNPATH_POLICY: release-signing
 
 jobs:
+  # whisper-jni sem AVX/AVX2 para processadores antigos (#139, #106); o Gradle embute a DLL via WHISPER_GENERICO.
+  whisper-generico:
+    uses: ./.github/workflows/whisper-generico.yml
+
   instalador:
+    needs: whisper-generico
     runs-on: windows-latest
     timeout-minutes: 360
     env:
@@ -35,6 +40,15 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: whisper-jni-generico-win-x64
+          path: ${{ runner.temp }}/whisper-generico
+      - name: Embutir o whisper-jni genérico no app
+        run: |
+          $dll = "$env:RUNNER_TEMP\whisper-generico\whisper-jni.dll"
+          if (-not (Test-Path $dll)) { throw 'whisper-jni.dll genérica não baixada' }
+          "WHISPER_GENERICO=$dll" >> $env:GITHUB_ENV
 
       - name: Inno Setup (versão fixa, hash conferido)
         run: |

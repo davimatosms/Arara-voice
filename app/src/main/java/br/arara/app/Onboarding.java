@@ -416,7 +416,11 @@ final class Onboarding extends JPanel implements DictationListener {
         lightCard.setVisible(!paused && !ready && s.model() == Settings.Model.PRECISO);
         netError.setVisible(paused);
         if (ph == ModelDownload.Phase.FAILED) {
-            netError.set("Não consegui carregar o modelo", "Tente de novo. Se continuar, use o modelo leve, em Configurações. Detalhe: " + download.error);
+            netError.set("Não consegui carregar o modelo", "Tente de novo. Se continuar, use o modelo leve, em Configurações. Detalhe: " + download.error
+                    + " (Copiar diagnóstico ajuda no suporte.)");
+        } else if (!download.offline) {
+            netError.set("Não consegui baixar o modelo",
+                    download.error + " Vou tentar de novo sozinho. Se continuar, toque em Copiar diagnóstico e envie para o suporte.");
         } else {
             netError.set("Sem conexão com a internet",
                     "O download parou, mas nada se perdeu. Assim que a internet voltar, ele continua de onde parou.");
@@ -665,7 +669,10 @@ final class Onboarding extends JPanel implements DictationListener {
 
         JButton retry = pill("Tentar agora", Ui.Kind.PRIMARY, 14);
         retry.addActionListener(e -> download.retryNow());
-        netError = put(p, new ErrorBox(retry, 150), MX, 468, MW, 112);
+        JButton copy = pill("Copiar diagnóstico", Ui.Kind.OUTLINE, 14);
+        copy.addActionListener(e -> java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+                .setContents(new java.awt.datatransfer.StringSelection(download.diagnostic), null));
+        netError = put(p, new ErrorBox(copy, 190, retry, 150), MX, 468, MW, 112);
     }
 
     private void microphone(JPanel p) {

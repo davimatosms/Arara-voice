@@ -35,30 +35,33 @@ O FluidVoice erra muito no reconhecimento de PT-BR. A ideia é criar uma alterna
 
 - **Windows** desde a v0.1.0. **macOS** (Apple Silicon e Intel) a partir da v0.2.0: `.dmg` pelo GitHub Actions, sem Developer ID (assinatura ad-hoc). Detalhes em `docs/macos.md`.
 - No macOS: dados em `~/Library/Application Support/Arara`, colar com Cmd+V, "Abrir ao iniciar sessão" por LaunchAgent, barra de menus no lugar da bandeja. O atalho e o colar precisam da permissão de Acessibilidade; sem ela o app abre mesmo assim e orienta o usuário.
-- Linux fica para depois.
+- **Linux (beta)** em AppImage. Dados em `$XDG_DATA_HOME/Arara` (ou `~/.local/share/Arara`). Colar automático também no Wayland.
 
 ## Linguagem e stack
 
 | Área | Escolha | Observação |
 |---|---|---|
 | Linguagem | Java 21+ | |
-| Reconhecimento de voz | whisper.cpp via JNI | Verificar se o `whisper-jni` é mantido e tem build com Vulkan; senão, compilar a dll própria |
+| Reconhecimento de voz | whisper.cpp via JNI (`whisper-jni`) e Parakeet (sherpa-onnx) | Parakeet é o modelo "Rápido" (ver Modelo e qualidade) |
 | Captura do microfone | `javax.sound.sampled` | 16 kHz, mono, PCM (formato do Whisper) |
 | Atalho global (teclado e mouse) | JNativeHook | Java puro não captura teclas fora da janela |
 | Colar o texto | Clipboard + `java.awt.Robot` (Ctrl+V) | Mais compatível entre apps |
 | UI | `SystemTray` + Swing com FlatLaf | JavaFX é pesado demais para isso |
-| Instalador | `jpackage` (.msi com JRE embutido) | |
-| Modelo | Baixado na primeira execução | Opções: leve / equilibrado / preciso |
+| Instalador | Windows: Inno Setup (`instalador/arara.iss`), com JRE embutido por `jpackage`; macOS: `.dmg`; Linux: AppImage | |
+| Modelo | Baixado na primeira execução | Opções: leve / equilibrado / preciso / rápido |
 
 ## Aceleração (GPU)
 
-- **Padrão: CPU.** Funciona em qualquer máquina. Estimativa: ~1–3 s por frase com o modelo turbo quantizado numa CPU boa (ainda não medido).
-- **Aceleração: Vulkan.** Funciona em placas NVIDIA, AMD e Intel, e o driver já vem com o Windows. Deve ser mais rápido que CPU.
+- **Windows e Linux: só CPU.** O whisper empacotado só roda em CPU fora do Mac, então a opção Aceleração (CPU/Vulkan) não fazia nada e foi escondida (#145). Início e barra do modelo mostram "CPU". Um `accel=VULKAN` antigo salvo é ignorado.
+- **Mac: GPU (Metal) com proteção.** O backend pode dar `abort()` nativo, que Java não captura. Por isso `Gpu.java` grava o marcador `gpu-em-teste` antes de usar a GPU e apaga quando passa; se sobrar na partida seguinte, volta para o processador e avisa o usuário. No M1 (família Apple7, onde o Metal do whisper.cpp 1.7.1 aborta) o padrão é CPU.
+- **CPU sem AVX2 (Windows x64):** o `whisper-jni.dll` oficial usa AVX2 e morre com instrução ilegal em CPUs antigas (#146). Mesmo padrão do marcador: `CpuFallback` grava `whisper-nativo-em-teste` antes de carregar e, se sobrar, passa a usar uma DLL genérica (`whisper-generico`, compilada sem AVX/AVX2/FMA pelo workflow `whisper-generico.yml`). A detecção prévia usa `IsProcessorFeaturePresent`. Sem a DLL genérica no build, o app mostra uma mensagem em pt-BR em vez de travar.
 - **CUDA: melhoria futura.** Só funciona em NVIDIA e deixa o instalador centenas de MB maior.
 
 ## Modelo e qualidade em PT-BR
 
-- Modelo principal: Whisper `large-v3-turbo` quantizado (q8_0, ~874 MB). Para máquinas fracas: `small` ou `base`.
+- Modelo principal ("Preciso"): Whisper `large-v3-turbo` quantizado (q8_0, ~874 MB). Até a v0.4.5 era o q5_0: quem já o tem segue nele enquanto o q8_0 baixa em segundo plano; só depois de baixado e conferido o q5_0 é apagado (libera ~550 MB). Falhou ou cancelou, o q5_0 segue valendo. Para máquinas fracas: `small` ou `base`.
+- **Modelo "Rápido"** (#130): NVIDIA Parakeet TDT 0.6B v3 (int8, ONNX) via sherpa-onnx, só CPU, ~670 MB. No benchmark com voz real teve 27% de WER contra 34% do Preciso, 2-3x mais rápido. Como usa ~2-3 GB de memória, **só um motor fica carregado por vez** (`ModelRouter`: Parakeet para o Rápido, Whisper para os outros).
+- **Download robusto** (#147): o `.part` é mantido e retomado por `Range`; sem bytes por 30 s aborta; 3 tentativas automáticas em erro transitório (não em TLS, HTTP 4xx, disco ou checksum); usa o proxy do sistema; os erros são classificados em pt-BR (sem conexão, DNS, certificado, HTTP, disco) e a tela de erro tem "Copiar diagnóstico". Antes, qualquer falha virava "Sem internet".
 - Forçar `language="pt"`, porque a detecção automática erra em áudio curto.
 - Usar um *initial prompt* em PT-BR com pontuação para orientar o estilo da saída.
 - Dicionário de termos do usuário (nomes, jargões) aplicado no pós-processamento.
@@ -69,6 +72,7 @@ O FluidVoice erra muito no reconhecimento de PT-BR. A ideia é criar uma alterna
 2. Enquanto escuta, aparece um **pop-up com uma barrinha de áudio** se mexendo conforme a voz, para mostrar que o microfone está funcionando.
 3. O usuário aciona **o mesmo atalho de novo**. O sistema para, transcreve, **salva no histórico** e depois **cola o texto** onde estiver o cursor.
 4. **Esc** cancela sem colar.
+5. **Aviso "Não colou"** (#129): se nenhum campo de texto estava em foco, aparece um pop-up com o ditado e o botão Copiar (some em 5 s). O texto continua no histórico e o colar é tentado como sempre. Só avisa quando há certeza (`FocusProbe` = NO); na dúvida (UNKNOWN) cola sem avisar, para não gerar alarme falso. No Windows só detecta a área de trabalho em foco; no Linux ainda não avisa. Dá para desligar em Configurações › Geral.
 
 ### Pop-up de gravação
 
@@ -114,7 +118,7 @@ Implementação:
 - **Sem limite de itens**: tudo o que o usuário falar fica salvo.
 - **Formato: JSON simples**, sem SQLite. Mais especificamente JSON Lines (`historico.jsonl`), com um objeto JSON por linha. Cada transcrição nova é só acrescentada no fim do arquivo, sem reescrever tudo. Isso continua rápido com histórico grande, e um travamento no meio do salvamento não corrompe as entradas antigas.
 - Exemplo de linha: `{"data":"2026-11-13T14:32:05","texto":"..."}`
-- **Local e por usuário**: salvo em `%APPDATA%\<nome-do-app>\`, que é a pasta própria de cada usuário do Windows. Cada pessoa na mesma máquina tem o seu histórico, e nada sai do computador.
+- **Local e por usuário**: salvo na pasta de dados do usuário (`%APPDATA%\Arara` no Windows, `~/Library/Application Support/Arara` no macOS, `~/.local/share/Arara` no Linux). Cada pessoa na mesma máquina tem o seu histórico, e nada sai do computador.
 - O texto fica em disco sem criptografia, então é preciso ter um botão para apagar o histórico.
 
 ### Atalho
@@ -190,8 +194,7 @@ Contraste: texto escuro sobre verde 9.0:1, branco sobre azul 4.8:1, texto sobre 
 ## Melhorias futuras
 
 - Aceleração via CUDA.
-- Suporte a Linux e macOS.
-- Testar o modelo Parakeet v3 (via sherpa-onnx) como alternativa ao Whisper.
+- Aviso "Não colou" via UI Automation no Windows (hoje só detecta a área de trabalho).
 
 ## Pendências
 
@@ -200,11 +203,12 @@ Contraste: texto escuro sobre verde 9.0:1, branco sobre azul 4.8:1, texto sobre 
 - [x] Espécie: arara-canindé. Rascunho v1 em `arte/` (gerado por `arte/gerar_arara.py`).
 - [x] Visual escolhido: v3, mais cartunizada (cabeça grande, olhos grandes, asas abertas), baseada numa imagem gerada no Gemini. Grade 31×42 em `arte/arara-v3.png`, gerada por `arte/gerar_arara.py`. v1 e v2 descartadas.
 - [ ] Criar os sprites da arara (ocioso, escutando, silêncio, transcrevendo).
-- [ ] Verificar a manutenção do `whisper-jni` e o suporte dele a Vulkan.
+- [x] `whisper-jni` mantido (1.7.1); Vulkan não é usado fora do Mac.
+- [x] Parakeet v3 testado e incluído como modelo Rápido (#130).
 - [x] Paleta de cores: A · Canindé. Botões em pílula.
 - [x] Tipografia: Nunito Sans. Ícones: Lucide.
 - [ ] Desenhar as telas no FigCraft: Início, Histórico, Configurações e o pop-up de gravação. Rascunho V1 (2026-11-13) em `design/arara-v1.figcraft`: Estilo, Início, Histórico, Dicionário, Configurações e Pop-up. Falta revisar e aprovar.
 - [x] Definir o atalho padrão: Ctrl+Shift+Space, com aviso na tela Início.
 - [x] Limite de 5 min de silêncio: transcreve, salva no histórico e cola.
 - [x] Histórico: JSON Lines, sem limite de itens, local e por usuário.
-- [ ] Medir a latência real em CPU e em Vulkan.
+- [ ] Medir a latência real em CPU (há log `fim→colado N ms (modelo X)` para comparar modelos).

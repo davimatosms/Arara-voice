@@ -121,7 +121,6 @@ final class SettingsPage extends MainView.Page {
         JComboBox<String> mic = micChoice(s, m -> update(x -> x.withMicrophone(m)));
         mic.setPreferredSize(new Dimension(280, 40));
         Settings.Model[] models = Settings.Model.values();
-        Settings.Accel[] accels = Settings.Accel.values();
         JComponent micRow = row("Microfone", "16 kHz, mono.", mic);
         JComponent modelRow = row("Modelo", "Mais preciso usa mais memória e demora mais. O Rápido (Parakeet) cola quase na hora e usa ≈3 GB.",
                 Ui.segmented(new String[] {"Leve", "Equilibrado", "Preciso", "Rápido"}, s.model().ordinal(), "Modelo",
@@ -131,11 +130,9 @@ final class SettingsPage extends MainView.Page {
                         Ui.segmented(new String[] {"Automática (GPU quando der)", "Só processador"},
                                 br.arara.core.AraraCore.gpuOn(s) ? 0 : 1, "Aceleração",
                                 i -> update(x -> x.withAccel(i == 0 ? Settings.Accel.AUTO : Settings.Accel.CPU_ONLY))))
-                : row("Aceleração", "Vulkan usa a placa de vídeo (NVIDIA, AMD ou Intel).",
-                        Ui.segmented(new String[] {"CPU", "Vulkan"}, Math.min(1, s.accel().ordinal()), "Aceleração",
-                                i -> update(x -> x.withAccel(accels[i]))));
-        content.add(section("Voz e captura", Ui.MAC ? "Microfone, modelo e aceleração." : "Microfone, modelo e velocidade.",
-                micRow, modelRow, accelRow));
+                : null; // Windows/Linux: o whisper empacotado só roda em CPU, então não há o que escolher
+        content.add(section("Voz e captura", Ui.MAC ? "Microfone, modelo e aceleração." : "Microfone e modelo.",
+                accelRow == null ? new JComponent[] {micRow, modelRow} : new JComponent[] {micRow, modelRow, accelRow}));
 
         content.add(soundSection(s));
 
