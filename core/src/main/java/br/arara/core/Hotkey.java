@@ -103,6 +103,16 @@ public record Hotkey(int keyCode, int mouseButton, int modifiers, int location) 
         }
     }
 
+    /** Tecla de cancelar o ditado: teclado, com ou sem Ctrl/Shift/Alt/Win junto (Esc vale); null se não servir. */
+    public static Hotkey cancelKey(String text) {
+        try {
+            Hotkey h = parse(text);
+            return h.mouseButton() == 0 && !h.modifierOnly() ? h : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** Ctrl/Alt/Shift/Win sozinho: só vale ao soltar sem outra tecla no meio (ou cancela, no modo segurar). */
     boolean modifierOnly() {
         return location != 0;

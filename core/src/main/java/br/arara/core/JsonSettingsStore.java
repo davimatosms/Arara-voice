@@ -57,7 +57,9 @@ final class JsonSettingsStore implements SettingsStore {
                 // ausentes = atalho normal; se ligar, CapsLock segurado por 1,5 s
                 m.get("longPress") instanceof Boolean b ? b : d.longPress(),
                 m.get("longPressKey") instanceof String s ? s : d.longPressKey(),
-                m.get("longPressMs") instanceof Number n ? Settings.clampLongPress(n.intValue()) : d.longPressMs());
+                m.get("longPressMs") instanceof Number n ? Settings.clampLongPress(n.intValue()) : d.longPressMs(),
+                m.get("cancelKey") instanceof String s && Hotkey.cancelKey(s) != null ? s : d.cancelKey(), // ausente ou inválida = Esc
+                m.get("keepClipboard") instanceof Boolean b ? b : d.keepClipboard()); // ausente = devolve o que estava copiado
     }
 
     private static <E extends Enum<E>> E enumOr(Class<E> type, Object value, E fallback) {
@@ -94,7 +96,9 @@ final class JsonSettingsStore implements SettingsStore {
                 + "  \"warnNoPaste\": " + s.warnNoPaste() + ",\n"
                 + "  \"longPress\": " + s.longPress() + ",\n"
                 + "  \"longPressKey\": " + Json.quote(s.longPressKey()) + ",\n"
-                + "  \"longPressMs\": " + s.longPressMs() + "\n"
+                + "  \"longPressMs\": " + s.longPressMs() + ",\n"
+                + "  \"cancelKey\": " + Json.quote(s.cancelKey()) + ",\n"
+                + "  \"keepClipboard\": " + s.keepClipboard() + "\n"
                 + "}\n");
         cached = s;
     }

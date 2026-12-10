@@ -142,6 +142,11 @@ class LinuxShortcutTest {
         }
         assertEquals(List.of("\"Escape\"", "\"Escape\"", "\"Escape\"", "\"\"", "\"\""), seen);
 
+        cfg[0] = cfg[0].withCancelKey("Ctrl+Q"); // tecla escolhida: é ela que o GNOME prende
+        l.onState(DictationState.LISTENING);
+        assertEquals("\"<Control>q\"", gs.binding(LinuxShortcut.ESC));
+        l.onState(DictationState.IDLE);
+
         cfg[0] = cfg[0].withEscCancels(false); // "Esc cancela" desligado: nunca prende
         l.onState(DictationState.LISTENING);
         assertEquals("\"\"", gs.binding(LinuxShortcut.ESC));

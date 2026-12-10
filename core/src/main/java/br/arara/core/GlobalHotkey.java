@@ -30,6 +30,8 @@ final class GlobalHotkey implements NativeKeyListener, NativeMouseListener {
     private String parsedFrom;
     private Hotkey hotkey;
     private String longFrom;
+    private String cancelFrom;
+    private Hotkey cancel;
     private Hotkey longKey;
     private final boolean longPressAllowed;
     private final IntConsumer tapLock; // aperta e solta uma tecla de travar (VC_*): devolve o Caps ao que era
@@ -162,6 +164,18 @@ final class GlobalHotkey implements NativeKeyListener, NativeMouseListener {
         return hotkey;
     }
 
+    /** Tecla de cancelar das configurações, ou null com "Esc cancela" desligado ou tecla inválida. */
+    private Hotkey cancelKey() {
+        Settings s = settings.load();
+        if (!s.escCancels()) return null;
+        if (!s.cancelKey().equals(cancelFrom)) {
+            cancelFrom = s.cancelKey();
+            cancel = Hotkey.cancelKey(cancelFrom);
+        }
+        // Igual ao atalho de ditar: o de ditar vale e esta não cancela (a tela de configurações avisa).
+        return cancel != null && cancel.equals(hotkey()) ? null : cancel;
+    }
+
     /** "Segurar uma tecla" ligado, e estamos no Windows: o atalho normal e o mouse não valem. */
     private boolean longPressMode() {
         return longPressAllowed && settings.load().longPress();
@@ -192,8 +206,10 @@ final class GlobalHotkey implements NativeKeyListener, NativeMouseListener {
     @Override
     public synchronized void nativeKeyPressed(NativeKeyEvent e) {
         if (synthetic(e)) return;
-        // Não dá para engolir o Esc: o app em foco também o recebe.
-        if (e.getKeyCode() == NativeKeyEvent.VC_ESCAPE && settings.load().escCancels()) engine.cancel();
+        // Não dá para engolir a tecla de cancelar: o app em foco também a recebe.
+        Hotkey cancel = cancelKey();
+        if (cancel != null && e.getKeyCode() == cancel.keyCode()
+                && (cancel.modifiers() == 0 || cancel.modifiersMatch(e.getModifiers()))) engine.cancel();
         if (longPressMode()) {
             Hotkey lp = longKey(); // inválida = desligado, como o atalho inválido
             if (lp != null) soloPressed(e, lp, true, settings.load().longPressMs());

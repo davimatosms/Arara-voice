@@ -240,4 +240,38 @@ class GlobalHotkeyTest {
         assertEquals(null, Hotkey.singleKey("Mouse4"));
         assertEquals(CAPS, Hotkey.singleKey("CapsLock").keyCode());
     }
+
+    @Test
+    void cancelKeyIsEscByDefaultAndFollowsTheSetting() {
+        hk.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_ESCAPE, 0));
+        assertEquals(List.of("cancel"), calls);
+        calls.clear();
+
+        settings = settings.withCancelKey("F8"); // trocou: o Esc volta a ser só do app em foco
+        hk.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_ESCAPE, 0));
+        assertEquals(List.of(), calls);
+        hk.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_F8, 0));
+        assertEquals(List.of("cancel"), calls);
+        calls.clear();
+
+        settings = settings.withEscCancels(false); // desligado: nenhuma tecla cancela
+        hk.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_F8, 0));
+        assertEquals(List.of(), calls);
+    }
+
+    @Test
+    void cancelKeyWithModifiersNeedsThem() {
+        settings = settings.withCancelKey("Ctrl+Q");
+        hk.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_Q, 0));
+        assertEquals(List.of(), calls);
+        hk.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_Q, NativeInputEvent.CTRL_MASK));
+        assertEquals(List.of("cancel"), calls);
+    }
+
+    @Test
+    void cancelKeyEqualToTheDictationHotkeyLosesToIt() {
+        settings = settings.withHoldToTalk(false).withHotkey("F9").withCancelKey("F9");
+        hk.nativeKeyPressed(key(NativeKeyEvent.NATIVE_KEY_PRESSED, NativeKeyEvent.VC_F9, 0));
+        assertEquals(List.of("toggle"), calls); // só ditar, sem cancelar junto
+    }
 }

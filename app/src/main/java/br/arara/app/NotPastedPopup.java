@@ -205,6 +205,7 @@ final class NotPastedPopup implements DictationListener {
     private void render() {
         title.setText(copied ? "Copiado! Já pode colar" : "Não deu para colar");
         support.setText(copied ? "O ditado está na área de transferência. É só colar onde quiser."
+                : settings.load().keepClipboard() ? "Nenhum campo de texto estava selecionado. O texto segue na área de transferência:"
                 : "Nenhum campo de texto estava selecionado. Seu texto está aqui:");
         copy.copied = copied;
         copy.setBounds(copied ? 358 : 380, 12, copied ? 92 : 70, 28);

@@ -11,7 +11,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Cola pelo clipboard + Ctrl+V (Cmd+V no macOS) e depois devolve o que o usuário tinha copiado.
+ * Cola pelo clipboard + Ctrl+V (Cmd+V no macOS) e depois devolve o que o usuário tinha copiado (a não ser que
+ * "Deixar o texto na área de transferência" esteja ligado: aí o ditado fica lá, para colar de novo com Ctrl+V).
  * No macOS, o Robot só consegue apertar teclas com o Arara liberado em Acessibilidade.
  */
 final class ClipboardPaster implements DefaultDictationEngine.Paster {
@@ -29,12 +30,20 @@ final class ClipboardPaster implements DefaultDictationEngine.Paster {
     /** Linux: colar com Ctrl+Shift+V (Configurações › "Colar com"). Fora do Linux é ignorado. */
     private final java.util.function.BooleanSupplier shift;
 
+    /** "Deixar o texto na área de transferência" (Configurações): ligado, não devolve o que estava copiado. */
+    private final java.util.function.BooleanSupplier keep;
+
     ClipboardPaster() {
         this(() -> false);
     }
 
     ClipboardPaster(java.util.function.BooleanSupplier shift) {
+        this(shift, () -> false);
+    }
+
+    ClipboardPaster(java.util.function.BooleanSupplier shift, java.util.function.BooleanSupplier keep) {
         this.shift = shift;
+        this.keep = keep;
     }
 
     /** Modificador do colar: Cmd no macOS, Ctrl no resto. */
@@ -94,8 +103,8 @@ final class ClipboardPaster implements DefaultDictationEngine.Paster {
      * Devolve o que o usuário tinha copiado, depois da espera para o app de destino ler o texto colado. Só restaura
      * se o clipboard ainda tiver esse texto: se a pessoa já copiou outra coisa, não sobrescreve.
      */
-    private void restore(Clipboard clipboard, Transferable previous, String text, int delayMs) {
-        if (previous == null) return;
+    void restore(Clipboard clipboard, Transferable previous, String text, int delayMs) {
+        if (previous == null || keep.getAsBoolean()) return;
         restorer.execute(() -> {
             try {
                 Thread.sleep(delayMs);

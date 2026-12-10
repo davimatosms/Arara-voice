@@ -60,6 +60,18 @@ class LogicTest {
     }
 
     @Test
+    void teclaDeCancelarSoGanhaDicaGentil() {
+        assertNull(SettingsPage.cancelTip("Esc"), "Esc é o padrão");
+        assertNull(SettingsPage.cancelTip("F8"));
+        assertNull(SettingsPage.cancelTip("Ctrl+Q"));
+        assertNotNull(SettingsPage.cancelTip("Q"), "letra sozinha digita: só dica, sem bloquear");
+        Settings same = Settings.defaults().withHotkey("F9").withCancelKey("F9");
+        assertTrue(SettingsPage.cancelClash(same));
+        assertFalse(SettingsPage.cancelClash(same.withCancelKey("Esc")));
+        assertFalse(SettingsPage.cancelClash(same.withEscCancels(false)));
+    }
+
+    @Test
     void recusaAtalhoRuimNoMac() {
         for (String bad : new String[] {"Cmd+Space", "Ctrl+Space", "Ctrl+Option+Space", "Cmd+Shift+Space", "Option+D", "D"})
             assertNotNull(SettingsPage.tip(bad, true), bad);

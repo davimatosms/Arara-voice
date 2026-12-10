@@ -203,6 +203,7 @@ final class RecordingPopup implements DictationListener {
         mascot.show(s, s == DictationState.ERROR ? lastError
                 : s == DictationState.TRANSCRIBING && pending > 0 ? "Faltam ~" + Math.round(pending) + " s" : null);
         Settings cfg = settings.load();
+        esc.setText(cfg.cancelKey() + " cancela");
         esc.setVisible(cfg.escCancels() && (recording || s == DictationState.TRANSCRIBING));
         if (s == DictationState.PASTED || s == DictationState.ERROR) {
             hide.setInitialDelay(s == DictationState.PASTED ? 1500 : 3000);
