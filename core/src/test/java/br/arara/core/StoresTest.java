@@ -109,7 +109,7 @@ class StoresTest {
 
         Settings s = new Settings("Mouse4", Settings.Model.LEVE, Settings.Accel.VULKAN, "Microfone \"USB\"",
                 false, true, false, false, "0.3.0", Settings.Macaw.LEAR, true, true, true, false, Settings.Sound.PIXEL, 80, Settings.SoundLength.LONGA,
-                Settings.PopupStyle.ARARA, false, Settings.PasteKeys.CTRL_V, false, true, "F13", 2200, "Ctrl+Q", true);
+                Settings.PopupStyle.ARARA, false, Settings.PasteKeys.CTRL_V, false, true, "F13", 2200, "Ctrl+Q", true, false);
         new JsonSettingsStore(file).save(s);
         assertEquals(s, new JsonSettingsStore(file).load());
 
@@ -121,6 +121,7 @@ class StoresTest {
         assertTrue(partial.warnNoPaste(), "config.json antigo, sem o campo: avisar quando não colar ligado");
         assertEquals("Esc", partial.cancelKey(), "config.json antigo, sem o campo: cancela com Esc");
         assertFalse(partial.keepClipboard(), "config.json antigo, sem o campo: devolve o clipboard como sempre");
+        assertTrue(partial.normalizeVolume(), "config.json antigo, sem o campo: normalizar o volume ligado");
 
         Files.writeString(file, "{\"cancelKey\":\"Mouse4\",\"keepClipboard\":true}");
         Settings odd = new JsonSettingsStore(file).load();

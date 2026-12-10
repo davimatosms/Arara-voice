@@ -171,6 +171,7 @@ public final class AraraCore implements AutoCloseable {
                 new ClipboardPaster(() -> settings.load().pasteKeys() == Settings.PasteKeys.CTRL_SHIFT_V,
                         () -> settings.load().keepClipboard()), preview);
         engine.setSoundSettings(settings);
+        engine.setNormalizeVolume(() -> settings.load().normalizeVolume());
         engine.setLatencyLog(() -> settings.load().model().name());
         engine.setPasteWarning(FocusProbe.withTimeout(FocusProbe.system(), 400), settings);
         if (shortcut != null) engine.addListener(shortcut.listener(settings));
