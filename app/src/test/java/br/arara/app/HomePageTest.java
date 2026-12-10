@@ -23,7 +23,7 @@ class HomePageTest {
         SwingUtilities.invokeAndWait(() -> {
             Theme.install();
             DemoCore core = new DemoCore();
-            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
             view.show(0);
             JFrame f = new JFrame();
             f.setUndecorated(true);

@@ -86,6 +86,43 @@ class DefaultDictationEngineTest {
     }
 
     @Test
+    void pastesSnippetTextWhenWholeDictationMatches() throws Exception {
+        List<String> pasted = new ArrayList<>();
+        DefaultDictationEngine e = engine(new FakeTranscriber(" Prompt revisão. "), pasted::add);
+        SnippetStore snippets = new JsonSnippetStore(dir.resolve("frases.json"));
+        snippets.add(new Snippet("prompt revisão", "Revise este código.\nSem pressa."));
+        e.setSnippets(snippets);
+
+        e.toggle();
+        assertEquals(DictationState.LISTENING, next());
+        for (int i = 0; i < 4; i++) mic.push(VadTest.SPEECH);
+        e.toggle();
+        assertEquals(DictationState.TRANSCRIBING, next());
+        assertEquals(DictationState.PASTED, next());
+
+        assertEquals(List.of("Revise este código.\nSem pressa."), pasted);
+        assertEquals("Revise este código.\nSem pressa.", history.all().get(0).texto());
+    }
+
+    @Test
+    void doesNotPasteSnippetWhenTriggerIsInsideASentence() throws Exception {
+        List<String> pasted = new ArrayList<>();
+        DefaultDictationEngine e = engine(new FakeTranscriber("faz o prompt revisão agora"), pasted::add);
+        SnippetStore snippets = new JsonSnippetStore(dir.resolve("frases.json"));
+        snippets.add(new Snippet("prompt revisão", "Revise este código."));
+        e.setSnippets(snippets);
+
+        e.toggle();
+        assertEquals(DictationState.LISTENING, next());
+        for (int i = 0; i < 4; i++) mic.push(VadTest.SPEECH);
+        e.toggle();
+        assertEquals(DictationState.TRANSCRIBING, next());
+        assertEquals(DictationState.PASTED, next());
+
+        assertEquals(List.of("faz o prompt revisão agora"), pasted);
+    }
+
+    @Test
     void transcribesAppliesDictionarySavesThenPastes() throws Exception {
         List<String> pasted = new ArrayList<>();
         FakeTranscriber t = new FakeTranscriber("  oi davi  ");

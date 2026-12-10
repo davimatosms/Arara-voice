@@ -30,12 +30,12 @@ class ScreenshotTest {
         SwingUtilities.invokeAndWait(() -> {
             Theme.install();
             DemoCore core = new DemoCore();
-            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
             view.onState(DictationState.PASTED);
-            String[] names = {"1-inicio", "2-historico", "3-dicionario", "4-configuracoes"};
+            String[] names = {"1-inicio", "2-historico", "3-dicionario", "3b-frases-atalho", "4-configuracoes"};
             for (int i = 0; i < names.length; i++) {
                 view.show(i);
-                save(view, 1100, i == 3 ? 1860 : 720, names[i]);
+                save(view, 1100, i == 4 ? 1860 : 720, names[i]);
             }
             RecordingPopup popup = new RecordingPopup(core.settings());
             popup.onResult(new HistoryEntry(LocalDateTime.now(), "Oi, pessoal! Só passando para avisar que a reunião"));
@@ -44,6 +44,24 @@ class ScreenshotTest {
                 popup.show(s);
                 save(popup.view, popup.view.getWidth(), popup.view.getHeight(), "popup-" + s.name().toLowerCase());
             }
+        });
+    }
+
+    /** Frases-atalho: lista com textos de várias linhas e o formulário em edição, com o aviso de frase repetida. */
+    @Test
+    void desenhaFrasesAtalho() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "precisa de ambiente gráfico (o CI no Windows tem)");
+        DIR.mkdirs();
+        SwingUtilities.invokeAndWait(() -> {
+            Theme.install();
+            DemoCore core = new DemoCore();
+            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
+            view.show(3);
+            save(view, 1100, 720, "3c-frases-atalho-lista");
+            SnippetsPage page = (SnippetsPage) view.page(3);
+            page.fill("prompt revisão", "Revise este código procurando bugs.\nExplique cada problema encontrado.");
+            page.save();
+            save(view, 1100, 720, "3d-frases-atalho-repetida");
         });
     }
 
@@ -57,7 +75,7 @@ class ScreenshotTest {
             DemoCore core = new DemoCore();
             core.history().append(new HistoryEntry(LocalDateTime.now(),
                     "Abre o PRD no GitHub, pede para o Claude revisar e faz o deploy depois."));
-            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
             view.show(1);
             save(view, 1100, 720, "2b-historico-termos");
         });
@@ -311,11 +329,11 @@ class ScreenshotTest {
             Theme.install();
             DemoCore core = new DemoCore();
             core.settings().save(core.settings().load().withLongPress(true).withLongPressMs(1500));
-            MainView v = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+            MainView v = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
             v.onState(DictationState.PASTED);
             v.show(0);
             save(v, 1100, 720, "segurar-tecla-inicio");
-            v.show(3);
+            v.show(4);
             save(v, 1100, 1860, "segurar-tecla-configuracoes");
         });
     }
@@ -362,8 +380,8 @@ class ScreenshotTest {
                 Theme.install();
                 String t = light ? "-claro" : "";
                 DemoCore core = new DemoCore();
-                MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
-                view.show(3);
+                MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
+                view.show(4);
                 save(view, 1100, 2900, dir + "1-configuracoes" + t);
                 if (light) break;
                 UninstallDialog mac = new UninstallDialog(br.arara.core.Uninstaller.Os.MAC, "~/Library/Application Support/Arara");
@@ -413,7 +431,7 @@ class ScreenshotTest {
 
             // 1a: a tela Início com o véu do modal e o aviso por cima, como a janela aberta e em foco.
             DemoCore core = new DemoCore();
-            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
             BufferedImage main = render(view, 1100, 720);
             Graphics2D g = main.createGraphics();
             g.setColor(new java.awt.Color(0, 0, 0, 140));
@@ -425,7 +443,7 @@ class ScreenshotTest {
             UpdateUi ui = new UpdateUi(new JFrame(), Main.demoUpdates(), null, () -> {});
             SettingsPage settings = view.settingsPage();
             settings.updates(ui);
-            view.show(3);
+            view.show(4);
             save(view, 1100, 1860, dir + "5-configuracoes");
             // 5b: só o cartão, um por estado, empilhados.
             String[][] states = {{"Procurar agora", "g"}, {"Procurando…", "s"}, {"Você tem a versão mais nova", "c"},
@@ -462,7 +480,7 @@ class ScreenshotTest {
         SwingUtilities.invokeAndWait(() -> {
             Theme.install();
             DemoCore core = new DemoCore();
-            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+            MainView view = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
             view.onState(DictationState.PASTED);
             JFrame main = offscreen(view, 1100, 720);
             long[] t = {0};
@@ -745,9 +763,9 @@ class ScreenshotTest {
     }
 
     private static void configuracoes(DemoCore core, String name) {
-        MainView v = new MainView(core.engine(), core.history(), core.dictionary(), core.settings());
+        MainView v = new MainView(core.engine(), core.history(), core.dictionary(), core.snippets(), core.settings());
         v.onState(DictationState.PASTED);
-        v.show(3);
+        v.show(4);
         save(v, 1100, 776, name);
     }
 
