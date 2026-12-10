@@ -1,23 +1,23 @@
 {
-  "versao": "0.6.0",
-  "data": "2026-12-01",
-  "notas": "Novo modelo Rápido (Parakeet) e aviso \"Não colou\".",
+  "versao": "0.7.0",
+  "data": "2026-12-10",
+  "notas": "Frases-atalho, volume normalizado, tecla de cancelar à sua escolha e correções para processadores antigos e para o download do modelo.",
   "arquivos": {
     "windows": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-Setup-0.6.0.exe",
-      "sha256": "7f854bd4ec304532ff48c24228f01793fa5445bf8ed5312e42d08adcc7ac6862"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.7.0/Arara-Setup-0.7.0.exe",
+      "sha256": "6933a615d166c50d22d99ea789f6cee1aef78c4972f932868398b80cbb93d482"
     },
     "mac-arm64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-Mac-AppleSilicon.dmg",
-      "sha256": "e59ccde39aff951e9f23094c31c3505c6e2905cf34c66ec1129c4137818fc9ff"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.7.0/Arara-0.7.0-Mac-AppleSilicon.dmg",
+      "sha256": "1fd303ff1f184b38250bda733de963ee9b9a326933cc1238d37e0718166be472"
     },
     "mac-x64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-Mac-Intel.dmg",
-      "sha256": "d47b507437def9fd0ed00d0326a3f9bf71fc3a9d2c4b2f98b2ecf07bb635aec5"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.7.0/Arara-0.7.0-Mac-Intel.dmg",
+      "sha256": "8946dc3fc82d52c8fd5dfa950562fbcafa171ca5577eccf5f0b0838afe480352"
     },
     "linux-x64": {
-      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.6.0/Arara-0.6.0-x86_64.AppImage",
-      "sha256": "30b4a629072e86a12aed0dd449bd885f75eecb3784542eb9553f5e2d5a3addb2"
+      "url": "https://github.com/davimatosms/Arara-voice/releases/download/v0.7.0/Arara-0.7.0-x86_64.AppImage",
+      "sha256": "b3909fa8d58f04528c8a0d64bcba7749f9797f92844177d73178e9b42d9833ec"
     }
   }
 }
