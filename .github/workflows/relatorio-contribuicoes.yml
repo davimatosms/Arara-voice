@@ -1,5 +1,6 @@
 # Todo dia às 10h (Brasília): se houver PR aberto ou issue nova de outra pessoa, abre uma issue de resumo
 # mencionando o dono, e o GitHub manda o e-mail. Sem novidade, não faz nada.
+# Os resumos anteriores são fechados, para não acumular. Os próprios resumos não entram na lista.
 name: relatorio-contribuicoes
 
 on:
@@ -26,7 +27,7 @@ jobs:
           prs=$(gh pr list -R "$REPO" --state open --json number,title,author,url,createdAt \
             --jq ".[] | select(.author.login != \"$DONO\") | \"- PR #\(.number) por @\(.author.login): \(.title) (\(.url))\"")
           issues=$(gh issue list -R "$REPO" --state open --json number,title,author,url,createdAt \
-            --jq ".[] | select(.author.login != \"$DONO\" and .createdAt >= \"$desde\") | \"- Issue #\(.number) por @\(.author.login): \(.title) (\(.url))\"")
+            --jq ".[] | select(.author.login != \"$DONO\" and .author.login != \"app/github-actions\" and .createdAt >= \"$desde\") | \"- Issue #\(.number) por @\(.author.login): \(.title) (\(.url))\"")
           if [ -z "$prs$issues" ]; then echo "Nada novo."; exit 0; fi
           hoje=$(TZ=America/Sao_Paulo date +%d/%m/%Y)
           {
@@ -36,4 +37,6 @@ jobs:
             if [ -n "$issues" ]; then echo "### Issues novas nas últimas 24 h"; echo "$issues"; echo; fi
             echo "Nada entra sem o seu ok. Peça a avaliação ao Claude e responda se pode fazer o merge."
           } > corpo.md
+          anteriores=$(gh issue list -R "$REPO" --state open --author app/github-actions --search "Contribuições para revisar in:title" --json number --jq '.[].number')
+          for n in $anteriores; do gh issue close -R "$REPO" "$n" --reason "not planned" --comment "Substituído pelo resumo de $hoje."; done
           gh issue create -R "$REPO" --title "Contribuições para revisar · $hoje" --body-file corpo.md
